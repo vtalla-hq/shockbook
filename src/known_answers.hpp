@@ -38,6 +38,8 @@ inline std::vector<KnownAnswer> known_answers() {
         {"Batch, latency gap 1/2 of the interval", make(Batch, 3, 50 * us, 100 * us, 0, 100 * us), 1.0 / 2},
         {"Batch, latency gap 1/20 of the interval", make(Batch, 3, 50 * us, 100 * us, 0, 1'000 * us), 1.0 / 20},
         {"Batch, latency gap equal to the interval", make(Batch, 3, 50 * us, 100 * us, 0, 50 * us), 1},
+        // An auction every nanosecond, so equal arrivals always land exactly on a boundary, together.
+        {"Batch, equal latency, 1 ns interval", make(Batch, 3, 50 * us, 50 * us, 0, 1), 0},
         {"Batch, market maker faster", make(Batch, 3, 100 * us, 50 * us, 0, 1'000 * us), 0},
     };
 }

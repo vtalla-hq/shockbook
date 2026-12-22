@@ -11,7 +11,7 @@ providing liquidity: normal continuous matching, an asymmetric speed bump, or fr
   20 ticks to break even. With a speed bump longer than that 50 µs, 1 tick is enough. A bump that is too short does nothing.
 - Batch auctions also help, but how much depends on how the auction breaks ties between prices. With several snipers
   and a price that moves against the surplus side, they outbid each other and a sniped quote costs almost nothing.
-  With one sniper there is nobody to outbid, and only a longer batch helps.
+  With one sniper there is nobody to outbid, so the gain comes only from fewer snipes and longer batches help more.
 - Protection is not free: ordinary traders wait, about half the batch interval or the full length of the bump.
 
 These results describe this model, not real markets.
@@ -49,40 +49,40 @@ cmake -S . -B build-san -DSANITIZE=ON && cmake --build build-san -j 4 && ctest -
 ### Break-even spread
 
 The smallest half spread `s` (whole ticks, minimum 1) at which the market maker's mean trading P&L is not negative.
-A fixed spread hides the real effect, because a market maker who gets sniped would charge more. The range in brackets is
-where the 95% interval for that P&L includes zero. `J` = 100, quote size 10, about 20 noise orders per news event.
+A fixed spread hides the real effect, because a market maker who gets sniped would charge more. The range runs
+from the first spread that is not significantly loss-making to the first whose whole 95% interval is at least zero. `J` = 100, quote size 10, about 20 noise orders per news event.
 
 <!-- break_even -->
-| Scenario | Design | Break-even half spread (95% range) | Snipe rate | Cost per unit | Mean wait |
-|---|---|---|---|---|---|
-| Snipers 50 us faster (N = 3) | Continuous | 20 (20-20) | 100.0% | 20.00 | 0 ms |
-| Snipers 50 us faster (N = 3) | Speed bump 20 us | 20 (20-20) | 100.0% | 20.00 | 0.02 ms |
-| Snipers 50 us faster (N = 3) | Speed bump 100 us | 1 (1-1) | 0.0% | 1.00 | 0.1 ms |
-| Snipers 50 us faster (N = 3) | Batch 0.1 ms (last price) | 8 (7-8) | 49.6% | 12.30 | 0.05 ms |
-| Snipers 50 us faster (N = 3) | Batch 1 ms (last price) | 1 (1-1) | 5.0% | 5.85 | 0.5 ms |
-| Snipers 50 us faster (N = 3) | Batch 10 ms (last price) | 1 (1-1) | 0.5% | 5.82 | 5 ms |
-| Snipers 50 us faster (N = 3) | Batch 100 ms (last price) | 1 (1-1) | 0.0% | 6.55 | 50 ms |
-| Snipers 50 us faster (N = 3) | Batch 0.1 ms (surplus) | 1 (1-1) | 49.6% | 1.00 | 0.05 ms |
-| Snipers 50 us faster (N = 3) | Batch 1 ms (surplus) | 1 (1-1) | 5.0% | 0.99 | 0.5 ms |
-| Snipers 50 us faster (N = 3) | Batch 10 ms (surplus) | 1 (1-1) | 0.5% | 0.93 | 5 ms |
-| Snipers 50 us faster (N = 3) | Batch 100 ms (surplus) | 1 (1-1) | 0.0% | 0.58 | 50 ms |
-| Snipers 50 us faster (N = 1) | Continuous | 20 (20-20) | 100.0% | 20.00 | 0 ms |
-| Snipers 50 us faster (N = 1) | Speed bump 20 us | 20 (20-20) | 100.0% | 20.00 | 0.02 ms |
-| Snipers 50 us faster (N = 1) | Speed bump 100 us | 1 (1-1) | 0.0% | 1.00 | 0.1 ms |
-| Snipers 50 us faster (N = 1) | Batch 0.1 ms (last price) | 8 (7-8) | 49.6% | 12.30 | 0.05 ms |
-| Snipers 50 us faster (N = 1) | Batch 1 ms (last price) | 1 (1-1) | 5.0% | 5.85 | 0.5 ms |
-| Snipers 50 us faster (N = 1) | Batch 10 ms (last price) | 1 (1-1) | 0.5% | 5.82 | 5 ms |
-| Snipers 50 us faster (N = 1) | Batch 100 ms (last price) | 1 (1-1) | 0.0% | 6.55 | 50 ms |
-| Snipers 50 us faster (N = 1) | Batch 0.1 ms (surplus) | 11 (11-12) | 49.6% | 10.99 | 0.05 ms |
-| Snipers 50 us faster (N = 1) | Batch 1 ms (surplus) | 2 (2-2) | 5.0% | 1.99 | 0.5 ms |
-| Snipers 50 us faster (N = 1) | Batch 10 ms (surplus) | 1 (1-1) | 0.5% | 0.93 | 5 ms |
-| Snipers 50 us faster (N = 1) | Batch 100 ms (surplus) | 1 (1-1) | 0.0% | 0.58 | 50 ms |
+| Scenario | Design | Break-even half spread (range) | Maker P&L there | Snipe rate | Cost per unit | Mean wait |
+|---|---|---|---|---|---|---|
+| Snipers 50 us faster (N = 3) | Continuous | 20 (20-20) | 3 ± 2 | 100.0% | 20.00 | 0 ms |
+| Snipers 50 us faster (N = 3) | Speed bump 20 us | 20 (20-20) | 2 ± 2 | 100.0% | 20.00 | 0.02 ms |
+| Snipers 50 us faster (N = 3) | Speed bump 100 us | 1 (1-1) | 40 ± 0 | 0.0% | 1.00 | 0.1 ms |
+| Snipers 50 us faster (N = 3) | Batch 0.1 ms (last price) | 8 (7-8) | 38 ± 6 | 49.6% | 12.30 | 0.05 ms |
+| Snipers 50 us faster (N = 3) | Batch 1 ms (last price) | 1 (1-1) | 184 ± 4 | 5.0% | 5.85 | 0.5 ms |
+| Snipers 50 us faster (N = 3) | Batch 10 ms (last price) | 1 (1-1) | 215 ± 3 | 0.5% | 5.82 | 5 ms |
+| Snipers 50 us faster (N = 3) | Batch 100 ms (last price) | 1 (1-1) | 176 ± 4 | 0.0% | 6.55 | 50 ms |
+| Snipers 50 us faster (N = 3) | Batch 0.1 ms (surplus) | 1 (1-1) | 35 ± 0 | 49.6% | 1.00 | 0.05 ms |
+| Snipers 50 us faster (N = 3) | Batch 1 ms (surplus) | 1 (1-1) | 39 ± 0 | 5.0% | 0.99 | 0.5 ms |
+| Snipers 50 us faster (N = 3) | Batch 10 ms (surplus) | 1 (1-1) | 37 ± 0 | 0.5% | 0.93 | 5 ms |
+| Snipers 50 us faster (N = 3) | Batch 100 ms (surplus) | 1 (1-1) | 22 ± 0 | 0.0% | 0.58 | 50 ms |
+| Snipers 50 us faster (N = 1) | Continuous | 20 (20-20) | 3 ± 2 | 100.0% | 20.00 | 0 ms |
+| Snipers 50 us faster (N = 1) | Speed bump 20 us | 20 (20-20) | 2 ± 2 | 100.0% | 20.00 | 0.02 ms |
+| Snipers 50 us faster (N = 1) | Speed bump 100 us | 1 (1-1) | 40 ± 0 | 0.0% | 1.00 | 0.1 ms |
+| Snipers 50 us faster (N = 1) | Batch 0.1 ms (last price) | 8 (7-8) | 38 ± 6 | 49.6% | 12.30 | 0.05 ms |
+| Snipers 50 us faster (N = 1) | Batch 1 ms (last price) | 1 (1-1) | 185 ± 4 | 5.0% | 5.85 | 0.5 ms |
+| Snipers 50 us faster (N = 1) | Batch 10 ms (last price) | 1 (1-1) | 219 ± 3 | 0.5% | 5.82 | 5 ms |
+| Snipers 50 us faster (N = 1) | Batch 100 ms (last price) | 1 (1-1) | 204 ± 4 | 0.0% | 6.55 | 50 ms |
+| Snipers 50 us faster (N = 1) | Batch 0.1 ms (surplus) | 11 (11-12) | 0 ± 5 | 49.6% | 10.99 | 0.05 ms |
+| Snipers 50 us faster (N = 1) | Batch 1 ms (surplus) | 2 (2-2) | 31 ± 2 | 5.0% | 1.99 | 0.5 ms |
+| Snipers 50 us faster (N = 1) | Batch 10 ms (surplus) | 1 (1-1) | 33 ± 1 | 0.5% | 0.93 | 5 ms |
+| Snipers 50 us faster (N = 1) | Batch 100 ms (surplus) | 1 (1-1) | 22 ± 0 | 0.0% | 0.58 | 50 ms |
 <!-- /break_even -->
 
 Two more scenarios, equal speed and a faster market maker, are in [results/break_even.csv](results/break_even.csv).
 
 A break-even of 1 means the search hit its floor: the model has no other cost of making a market, so these rows show
-that sniping no longer sets the spread, not that real spreads would be one tick.
+that sniping no longer sets the spread, not that real spreads would be one tick. The market maker still earns a profit there.
 
 **Why "last price" batches still cost traders more than their spread.** That rule picks the price closest to the
 previous auction's. After `V` drops, a lone market buy order trades near the old, higher price even though sellers are
@@ -99,14 +99,14 @@ The "surplus" rule removes the effect. Compare designs on **cost per unit**, not
 | Continuous | 100.0% | 401 | -900 | -498 ± 0.9 | 99.995% | 0.1 ms | 10.00 | 0 ms |
 | Speed bump 20 us | 100.0% | 401 | -900 | -498 ± 0.9 | 99.997% | 0.1 ms | 10.00 | 0.02 ms |
 | Speed bump 100 us | 0.0% | 401 | 0 | 401 ± 0.9 | 100.000% | 0.1 ms | 10.00 | 0.1 ms |
-| Batch 0.1 ms (last price) | 49.7% | 569 | -447 | 121 ± 5.4 | 99.999% | 0.1 ms | 14.17 | 0.05 ms |
-| Batch 1 ms (last price) | 4.9% | 571 | -44 | 528 ± 3.6 | 100.000% | 0.547 ms | 14.24 | 0.5 ms |
-| Batch 10 ms (last price) | 0.5% | 517 | -4 | 513 ± 2.8 | 100.000% | 5.05 ms | 12.94 | 5 ms |
-| Batch 100 ms (last price) | 0.0% | 246 | 0 | 245 ± 1.6 | 99.999% | 49.9 ms | 6.38 | 50 ms |
-| Batch 0.1 ms (surplus) | 49.7% | 401 | -5 | 396 ± 0.9 | 99.999% | 0.1 ms | 9.99 | 0.05 ms |
-| Batch 1 ms (surplus) | 4.9% | 398 | 0 | 397 ± 0.9 | 100.000% | 0.547 ms | 9.91 | 0.5 ms |
-| Batch 10 ms (surplus) | 0.5% | 371 | 0 | 371 ± 0.9 | 100.000% | 5.05 ms | 9.24 | 5 ms |
-| Batch 100 ms (surplus) | 0.0% | 217 | 0 | 217 ± 0.6 | 99.999% | 49.9 ms | 5.45 | 50 ms |
+| Batch 0.1 ms (last price) | 49.7% | 569 | -447 | 121 ± 5.4 | 99.999% | 0.15 ms | 14.17 | 0.05 ms |
+| Batch 1 ms (last price) | 4.9% | 571 | -44 | 528 ± 3.6 | 100.000% | 0.598 ms | 14.24 | 0.5 ms |
+| Batch 10 ms (last price) | 0.5% | 517 | -4 | 513 ± 2.8 | 100.000% | 5.11 ms | 12.94 | 5 ms |
+| Batch 100 ms (last price) | 0.0% | 246 | 0 | 245 ± 1.6 | 99.999% | 50 ms | 6.38 | 50 ms |
+| Batch 0.1 ms (surplus) | 49.7% | 401 | -5 | 396 ± 0.9 | 99.999% | 0.15 ms | 9.99 | 0.05 ms |
+| Batch 1 ms (surplus) | 4.9% | 398 | 0 | 397 ± 0.9 | 100.000% | 0.598 ms | 9.91 | 0.5 ms |
+| Batch 10 ms (surplus) | 0.5% | 371 | 0 | 371 ± 0.9 | 100.000% | 5.11 ms | 9.24 | 5 ms |
+| Batch 100 ms (surplus) | 0.0% | 217 | 0 | 217 ± 0.6 | 99.999% | 50 ms | 5.45 | 50 ms |
 <!-- /summary -->
 
 While both sides are quoted, the spread is always 2`s`, because one market maker sets both prices in one message.
@@ -165,6 +165,7 @@ Two cases that differ only in design can show the same number because they share
 | Batch, latency gap 1/2 of the interval | 0.5000 | 0.4973 | ± 0.0091 |
 | Batch, latency gap 1/20 of the interval | 0.0500 | 0.0494 | ± 0.0040 |
 | Batch, latency gap equal to the interval | 1.0000 | 1.0000 | ± 0.0000 |
+| Batch, equal latency, 1 ns interval | 0.0000 | 0.0000 | ± 0.0000 |
 | Batch, market maker faster | 0.0000 | 0.0000 | ± 0.0000 |
 <!-- /known -->
 
@@ -181,8 +182,9 @@ repetitions; the latencies include the timer's own overhead, shown in the last c
 | Index load factor 0.25 | 16.9737M | 70 | 170 | 270 | 20 |
 <!-- /bench -->
 
-`perf` showed that the hottest instructions in `add` and `cancel` were ID lookups walking hash bucket chains. The one change was
-a lower maximum load factor for the ID index: more memory, shorter chains.
+`perf` showed that ID lookups walking hash bucket chains were the largest group of hot instructions across `add` and `cancel`. The one change was
+a lower maximum load factor for the ID index: more memory, shorter chains. The profile is in
+[results/profile_baseline.txt](results/profile_baseline.txt).
 
 Rerun with `./scripts/bench.sh`. For the baseline, run `git checkout bench-baseline`, build with `-DBENCH=ON` and run `bench_book`.
 

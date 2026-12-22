@@ -1,0 +1,37 @@
+Profile of the engine at tag bench-baseline, Throughput benchmark, built with -g added to the Release flags.
+perf record -e cpu-clock:u -c 250000 bench_book --benchmark_filter=Throughput
+
+Share of samples by function (top 12):
+    29.27%  [.] OrderBook::add(unsigned long, Side, long, long, std::vector<Trade, std::allocator<Trade> >&)
+    22.09%  [.] OrderBook::cancel(unsigned long)
+     6.62%  [.] OrderBook::match(unsigned long, Side, long, long, std::vector<Trade, std::allocator<Trade> >&)
+     5.11%  [.] std::__detail::_List_node_base::_M_unhook()
+     4.71%  [.] malloc
+     4.69%  [.] std::_Hashtable<unsigned long, std::pair<unsigned long const, OrderBook::Location>, std::alloc
+     3.77%  [.] (anonymous namespace)::Throughput(benchmark::State&)
+     3.14%  [.] (anonymous namespace)::make_workload()
+     2.96%  [.] cfree
+     2.90%  [.] OrderBook::market(unsigned long, Side, long, std::vector<Trade, std::allocator<Trade> >&)
+     2.65%  [.] std::_Hashtable<unsigned long, std::pair<unsigned long const, OrderBook::Location>, std::alloc
+     1.61%  [.] std::__detail::_List_node_base::_M_hook(std::__detail::_List_node_base*)
+
+Hottest instructions in add and cancel: samples, then the inlined source lines, innermost first.
+hashtable*.h is the ID index; stl_tree.h is the price map; stl_list.h is the order queue.
+== add
+318 stl_tree.h:1437 stl_tree.h:2607 stl_tree.h:1894 stl_map.h:1349 stl_map.h:747 order_book.cpp:63
+280 stl_function.h:378 hashtable_policy.h:1409 hashtable_policy.h:1435 hashtable.h:2212 hashtable.h:2283 hashtable.h:1929 unordered_map.h:999 order_book.hpp:27 order_book.cpp:19 order_book.cpp:16 order_book.cpp:58
+155 stl_tree.h:2603 stl_tree.h:1894 stl_map.h:1349 stl_map.h:747 order_book.cpp:63
+154 hashtable.h:2212 hashtable.h:2283 hashtable.h:1929 unordered_map.h:999 order_book.hpp:27 order_book.cpp:19 order_book.cpp:16 order_book.cpp:58
+142 hashtable.h:2217 hashtable.h:2283 hashtable.h:1929 unordered_map.h:999 order_book.hpp:27 order_book.cpp:19 order_book.cpp:16 order_book.cpp:58
+137 stl_tree.h:2605 stl_tree.h:1894 stl_map.h:1349 stl_map.h:747 order_book.cpp:63
+83 hashtable_policy.h:584 hashtable_policy.h:1093 hashtable.h:811 hashtable.h:2280 hashtable.h:1929 unordered_map.h:999 order_book.hpp:27 order_book.cpp:19 order_book.cpp:16 order_book.cpp:58
+78 hashtable.h:2215 hashtable.h:2283 hashtable.h:1929 unordered_map.h:999 order_book.hpp:27 order_book.cpp:19 order_book.cpp:16 order_book.cpp:58
+== cancel
+346 hashtable.h:2212 hashtable.h:2283 hashtable.h:1918 unordered_map.h:947 order_book.cpp:70
+321 hashtable_policy.h:584 hashtable_policy.h:1093 hashtable.h:811 hashtable.h:2280 hashtable.h:1918 unordered_map.h:947 order_book.cpp:70
+290 stl_function.h:378 hashtable_policy.h:1409 hashtable_policy.h:1435 hashtable.h:2212 hashtable.h:2283 hashtable.h:1918 unordered_map.h:947 order_book.cpp:70
+96 stl_list.h:2484 list.tcc:153 order_book.cpp:73
+83 hashtable.h:2217 hashtable.h:2283 hashtable.h:1918 unordered_map.h:947 order_book.cpp:70
+64 hashtable.h:2300 hashtable.h:2564 hashtable.h:1158 unordered_map.h:817 order_book.cpp:75
+60 hashtable_policy.h:584 hashtable_policy.h:1100 hashtable.h:807 hashtable.h:2559 hashtable.h:1158 unordered_map.h:817 order_book.cpp:75
+50 hashtable.h:2205 hashtable.h:2283 hashtable.h:1918 unordered_map.h:947 order_book.cpp:70

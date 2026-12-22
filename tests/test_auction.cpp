@@ -116,6 +116,36 @@ TEST_CASE("leftover units go to a random order, evenly over many draws") {
     for (OrderId id = 1; id <= 3; ++id) CHECK(std::abs(wins[id] - runs / 3) < 4 * 82);
 }
 
+TEST_CASE("the last clearing price carries over to the next auction") {
+    Auction a(100);
+    Rng rng(1);
+    Trades trades;
+    a.add(1, Side::Buy, 150, 5);
+    a.add(2, Side::Sell, 150, 5);
+    CHECK(a.clear(rng, trades) == 150);
+    a.add(3, Side::Buy, 200, 5);
+    a.add(4, Side::Sell, 90, 5);
+    CHECK(a.clear(rng, trades) == 150);  // anywhere in 90..200 ties; the original 100 is forgotten
+}
+
+TEST_CASE("buyers and sellers are paired at random") {
+    Rng rng(3);
+    std::map<OrderId, int> partner;
+    for (int i = 0; i < 200; ++i) {
+        Auction a(100);
+        Trades trades;
+        a.add(1, Side::Buy, 101, 5);
+        a.add(2, Side::Buy, 100, 5);
+        a.add(3, Side::Sell, 99, 5);
+        a.add(4, Side::Sell, 100, 5);
+        a.clear(rng, trades);
+        for (const Trade& t : trades)
+            if (t.buy == 1) ++partner[t.sell];
+    }
+    CHECK(partner[3] > 50);
+    CHECK(partner[4] > 50);
+}
+
 TEST_CASE("market and IOC orders last one auction") {
     Auction a(100);
     Rng rng(1);

@@ -205,7 +205,7 @@ void break_even(const std::string& dir) {
     const std::uint64_t seeds = seeds_needed(worst_sd, 5);
     std::cout << "Experiment B: pilot sd " << worst_sd << ", so " << seeds << " seeds per setting\n";
 
-    // low..high is where the 95% interval for mean P&L contains zero.
+    // low: first spread that is not significantly loss-making. high: first whose whole 95% interval is >= 0.
     auto out = open_csv(dir + "/break_even.csv",
                         "scenario,design,seeds,break_even,low,high,maker_at_break_even,half_width95,snipe_rate,"
                         "noise_cost,noise_fill_rate,noise_wait_us");

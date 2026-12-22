@@ -51,7 +51,7 @@ def break_even_chart(rows):
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         ax.set_axisbelow(True)
     axes[0].invert_yaxis()
-    fig.suptitle("Cost of trading when the market maker just breaks even\n", x=0.01, ha="left", fontsize=13, weight="bold")
+    fig.suptitle("Cost of trading at the smallest spread that does not lose the market maker money\n", x=0.01, ha="left", fontsize=13, weight="bold")
     fig.text(0.01, 0.915, "Snipers react 50 µs faster; jumps are 100 ticks. The half spread cannot go below 1 tick.", color=MUTED)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(RESULTS / "break_even.png", dpi=150)
@@ -96,8 +96,8 @@ def main():
 
     tables = {
         "break_even": table(
-            ["Scenario", "Design", "Break-even half spread (95% range)", "Snipe rate", "Cost per unit", "Mean wait"],
-            [[r["scenario"], r["design"], f"{r['break_even']} ({r['low']}-{r['high']})", f"{float(r['snipe_rate']):.1%}",
+            ["Scenario", "Design", "Break-even half spread (range)", "Maker P&L there", "Snipe rate", "Cost per unit", "Mean wait"],
+            [[r["scenario"], r["design"], f"{r['break_even']} ({r['low']}-{r['high']})", f"{float(r['maker_at_break_even']):.0f} ± {float(r['half_width95']):.0f}", f"{float(r['snipe_rate']):.1%}",
               f"{float(r['noise_cost']):.2f}", ms(r["noise_wait_us"])] for r in even
              if r["scenario"].startswith("Snipers")]),
         "summary": table(

@@ -66,6 +66,7 @@ public:
         r_.sniper_pnl = value_of(Who::Sniper);
         r_.noise_pnl = value_of(Who::Noise);
         r_.elapsed = now_;
+        r_.final_value = v_;
         return r_;
     }
 
@@ -104,10 +105,7 @@ private:
     }
 
     void send_quote(Time sent, Time latency) {
-        // Two quotes landing in the same nanosecond share a tie, so seq keeps them in sending order.
-        if (sent + latency != last_quote_arrival_) last_quote_tie_ = random_tie();
-        last_quote_arrival_ = sent + latency;
-        push({.time = last_quote_arrival_, .tie = last_quote_tie_, .seq = 0, .kind = Kind::Quote, .price = v_});
+        push({.time = sent + latency, .tie = random_tie(), .seq = 0, .kind = Kind::Quote, .price = v_});
     }
 
     // Auctions with no new messages cannot trade, so only schedule the ones that matter.
@@ -125,7 +123,7 @@ private:
         r_.maker_revaluation += account(Who::Maker).position * move;
         ++r_.news;
         news_time_ = now_;
-        sniped_ = recovered_ = false;
+        sniped_ = recovered_ = quote_is_fresh_ = false;
 
         send_quote(now_, c_.maker_latency);
         if (c_.jump <= c_.half_spread) return;
@@ -244,8 +242,6 @@ private:
 
     std::vector<Who> owner_{Who::Maker, Who::Maker};    // indexed by order ID; 0 and 1 are never sent
     std::array<OrderId, 2> quote_ids_{0, 1};
-    Time last_quote_arrival_ = -1;
-    std::uint64_t last_quote_tie_ = 0;
     bool quote_is_fresh_ = false;
 
     Time news_time_ = 0;

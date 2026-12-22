@@ -24,6 +24,7 @@ struct Config {
 
 struct Result {
     std::int64_t news = 0;
+    Price final_value = 0;    // V at the end
     std::int64_t sniped = 0;  // news events after which a sniper hit the market maker's stale quote
 
     // Edge is price versus V at the moment of the trade, in tick-units.

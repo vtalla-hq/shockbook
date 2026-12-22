@@ -54,6 +54,22 @@ TEST_CASE("one sniped quote loses exactly q * (J - s)") {
     CHECK(r.sniper_pnl == 10 * (100 - 10));
 }
 
+TEST_CASE("competing snipers give the profit back under the surplus rule") {
+    // The batch is as long as the latency gap, so the snipers always make an auction the update misses.
+    Config c{.design = Design::Batch, .news_events = 1, .snipers = 3, .noise_interval = 0, .batch = 50'000};
+    CHECK(simulate(c).maker_from_snipers == -10 * (100 - 10));
+    c.tie_break = TieBreak::Surplus;
+    CHECK(simulate(c).maker_from_snipers == -10 * 1);  // bid up to one tick below V
+    c.snipers = 1;
+    CHECK(simulate(c).maker_from_snipers == -10 * (100 - 10));  // nobody to bid against
+}
+
+TEST_CASE("a sniped side is missing until the new quote arrives") {
+    const Result r = simulate({.news_events = 1, .noise_interval = 0});
+    CHECK(r.elapsed - r.two_sided == 50'000);  // Lm - Ls
+    CHECK(r.spread_time == 20 * r.two_sided);
+}
+
 TEST_CASE("without news, noise traders pay exactly the half spread") {
     const Result r = simulate({.news_events = 0, .news_gap = 20'000'000'000});
     CHECK(r.noise_qty_filled > 500);
@@ -80,8 +96,10 @@ TEST_CASE("quotes recover one maker latency after news, or at the next auction")
     c.design = Design::Batch;
     c.batch = 1'000'000;
     const Result r = simulate(c);
-    CHECK(r.recovery > 200 * c.maker_latency);
-    CHECK(r.recovery < 200 * (c.maker_latency + c.batch));
+    // The new quote arrives after Lm, then waits tau / 2 on average. A stale quote must not count.
+    CHECK(static_cast<double>(r.recovery) / 200 == doctest::Approx(600'000).epsilon(0.1));
+    c.batch = 100'000;  // the snipers' own auction now runs before the new quote arrives in half the cases
+    CHECK(static_cast<double>(simulate(c).recovery) / 200 == doctest::Approx(150'000).epsilon(0.1));
 }
 
 TEST_CASE("designs see the same news and noise; only waiting differs") {
@@ -91,6 +109,15 @@ TEST_CASE("designs see the same news and noise; only waiting differs") {
         CHECK(r.news == cont.news);
         CHECK(r.noise_orders == cont.noise_orders);
         CHECK(r.noise_qty_sent == cont.noise_qty_sent);
+    }
+    for (std::uint64_t seed = 1; seed <= 5; ++seed) {
+        Price first = 0;
+        for (Config c : designs) {
+            c.seed = seed;
+            const Price v = simulate(c).final_value;
+            if (first == 0) first = v;
+            CHECK(v == first);  // same jumps, in whatever order the design handled everything else
+        }
     }
     CHECK(cont.noise_wait == 0);
     CHECK(bump.noise_wait == bump.noise_orders * designs[1].bump);  // every noise order waits exactly D

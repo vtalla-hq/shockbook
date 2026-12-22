@@ -25,14 +25,14 @@ A `Trade` is `{buy id, sell id, price, qty}`. The caps make every product fit in
 - **Surplus variant.** The rule above lets a lone market order trade at an old price far outside the quote. The
   alternative, reported beside it, inserts one step before "closest to the previous price": if buyers are left
   over take the highest tied price, if sellers are left over the lowest, never past the outermost real limit.
+  If tied prices leave opposite surpluses, the one with buyers left over wins.
 - Fill by price priority. At the marginal price, ration pro rata (rounded down), with leftover units
   given one each by seeded random draw. Unfilled limits carry over.
 
 ## Event order
 Events sort by `(time, tie, sequence number)`. `tie` puts news first and auctions last; messages get a seeded
-random `tie`, so same-nanosecond arrivals are processed in random order. Messages from the market maker to
-itself in the same nanosecond keep their sending order. Same seed, same output. News, noise and ties use
-separate random streams, so every design sees the same news and the same noise orders.
+random `tie`, so same-nanosecond arrivals are processed in random order. Same seed, same output. News, noise and
+ties use separate random streams, so every design sees the same news and the same noise orders.
 
 ## Traders
 `V` is public. News `i` arrives at `i*gap + uniform[0, gap/2)` and moves `V` by +J or -J. All learn it at once.
