@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shockbook</title>
+<meta name="description" content="A C++20 exchange simulator comparing continuous matching, speed bumps and batch auctions when news hits.">
+<link rel="icon" href="assets/icon.svg">
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --ink: #191919; --muted: #666; --line: #e4e4e4; --bar: #257de0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #383838; --bar: #338ced; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 12px; text-wrap: balance; }
+  h2 { font-size: 1.25rem; margin: 48px 0 8px; }
+  p { margin: 0 0 12px; max-width: 65ch; }
+  a { color: inherit; text-underline-offset: 3px; }
+  .muted, th { color: var(--muted); }
+  label { display: block; margin: 20px 0 6px; }
+  select { font: inherit; padding: 8px; width: 100%; max-width: 360px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-weight: 400; font-size: .875rem; text-align: left; }
+  th, td { padding: 7px 0; }
+  .num { text-align: right; padding-left: 14px; white-space: nowrap; }
+  #known td { border-top: 1px solid var(--line); }
+  .bar { width: 45%; padding-left: 14px; }
+  .bar div { height: 18px; min-width: 2px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  @media (max-width: 560px) { .bar { width: 25%; } body { font-size: 15px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Which exchange rules protect liquidity providers when news hits?</h1>
+  <p>Shockbook is a C++20 exchange simulator. When news moves the price, fast traders ("snipers") race to hit the market maker's
+    old quote before it can be moved. The market maker recovers that loss by charging everyone a wider spread.</p>
+  <p><a href="https://github.com/vtalla-hq/shockbook">Code, method and full results on GitHub</a></p>
+
+  <h2>What ordinary traders pay</h2>
+  <p class="muted">Ticks per unit, at the smallest spread that does not lose the market maker money. News moves the price
+    by 100 ticks, and the half spread cannot go below 1 tick.</p>
+  <label for="scenario">Who is faster? (N is the number of snipers)</label>
+  <select id="scenario"></select>
+  <table aria-live="polite">
+    <thead><tr><th>Design</th><th class="bar"></th><th class="num">Cost</th><th class="num">Mean wait</th></tr></thead>
+    <tbody id="costs"></tbody>
+  </table>
+  <p class="muted" style="margin-top:16px">Batch auctions are shown with two ways of choosing between equally good
+    prices: closest to the last price, or against whichever side has orders left over (surplus).</p>
+
+  <h2>Checked against known answers</h2>
+  <p class="muted">Share of news events where the old quote was hit, for cases that can be worked out by hand.</p>
+  <table>
+    <thead><tr><th>Case</th><th class="num">Expected</th><th class="num">Simulated</th></tr></thead>
+    <tbody id="known"></tbody>
+  </table>
+
+  <h2>Limits</h2>
+  <p>These results describe this model, not real markets. There is one market maker, latencies are constant, and ordinary
+    traders never trade less when the spread widens. Real ones would.</p>
+  <p>The question comes from Budish, Cramton and Shim,
+    <a href="https://doi.org/10.1093/qje/qjv027">The High-Frequency Trading Arms Race</a> (2015).
+    This is a simulation inspired by that paper, not a new theory.</p>
+</main>
+<script>
+// Values come from the CSV files the simulator writes, so this page never holds its own copy of a number.
+const micro = s => s.replaceAll(" us", " µs");
+async function load(name) {
+  const response = await fetch(`results/${name}.csv`);
+  if (!response.ok) throw new Error(`${name}: ${response.status}`);
+  const [header, ...lines] = (await response.text()).trim().split(/\r?\n/)
+    .map(line => [...line.matchAll(/"([^"]*)"|([^,]+)/g)].map(m => m[1] ?? m[2]));
+  return lines.map(cells => Object.fromEntries(header.map((key, i) => [key, cells[i]])));
+}
+function row(cells) {
+  const tr = document.createElement("tr");
+  for (const [content, name] of cells) {
+    const td = tr.insertCell();
+    if (name) td.className = name;
+    td.append(content);
+  }
+  return tr;
+}
+function showCosts(rows, scenario) {
+  const widest = Math.max(...rows.map(r => +r.noise_cost));
+  document.getElementById("costs").replaceChildren(...rows.filter(r => r.scenario === scenario).map(r => {
+    const bar = document.createElement("div");
+    bar.style.width = `${100 * r.noise_cost / widest}%`;
+    return row([[micro(r.design)], [bar, "bar"], [(+r.noise_cost).toFixed(2), "num"],
+                [`${+(r.noise_wait_us / 1000).toPrecision(2)} ms`, "num"]]);
+  }));
+}
+Promise.all([load("break_even"), load("known_answers")]).then(([costs, known]) => {
+  const select = document.getElementById("scenario");
+  for (const s of new Set(costs.map(r => r.scenario))) select.add(new Option(micro(s), s));
+  select.onchange = () => showCosts(costs, select.value);
+  select.onchange();
+  const percent = x => `${(100 * x).toFixed(1)}%`;
+  document.getElementById("known").replaceChildren(...known.map(r =>
+    row([[r.case], [percent(r.expected), "num"], [percent(r.measured), "num"]])));
+}).catch(() => {
+  document.getElementById("costs").replaceChildren(row([["Results could not be loaded. They are on GitHub, linked above."]]));
+});
+</script>
+</body>
+</html>
