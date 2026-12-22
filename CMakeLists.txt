@@ -21,11 +21,11 @@ if(SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(shockbook src/order_book.cpp src/auction.cpp)
+add_library(shockbook src/order_book.cpp src/auction.cpp src/simulator.cpp)
 target_include_directories(shockbook PUBLIC src)
 
 enable_testing()
-foreach(name book auction)
+foreach(name book auction simulator)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} shockbook doctest::doctest)
   add_test(NAME ${name} COMMAND test_${name})
