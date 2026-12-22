@@ -1,0 +1,15 @@
+case,expected,measured,tolerance99,news_events,pass
+"No news",0,0,0,0,yes
+"Jump no bigger than the half spread",0,0,0,20000,yes
+"Continuous, snipers faster",1,1,0,20000,yes
+"Continuous, market maker faster",0,0,0,20000,yes
+"Continuous, equal latency, N = 1",0.5,0.498,0.00910754,20000,yes
+"Continuous, equal latency, N = 3",0.75,0.7427,0.00788736,20000,yes
+"Continuous, equal latency, N = 10",0.909091,0.91065,0.00523646,20000,yes
+"Speed bump longer than the latency gap",0,0,0,20000,yes
+"Speed bump equal to the latency gap, N = 3",0.75,0.7427,0.00788736,20000,yes
+"Speed bump shorter than the latency gap",1,1,0,20000,yes
+"Batch, latency gap 1/2 of the interval",0.5,0.4973,0.00910754,20000,yes
+"Batch, latency gap 1/20 of the interval",0.05,0.0494,0.00396988,20000,yes
+"Batch, latency gap equal to the interval",1,1,0,20000,yes
+"Batch, market maker faster",0,0,0,20000,yes
