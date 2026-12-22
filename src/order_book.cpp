@@ -28,16 +28,50 @@ Status OrderBook::market(OrderId id, Side side, Qty qty, std::vector<Trade>& tra
     return Status::Ok;
 }
 
-// TODO(you): the three functions below. Hints are in tests/test_book.cpp, one test per rule.
+Qty OrderBook::match(OrderId id, Side side, Price limit, Qty qty, std::vector<Trade>& trades) {
+    const bool buying = side == Side::Buy;
+    Levels& opposite = buying ? asks_ : bids_;
 
-Qty OrderBook::match(OrderId, Side, Price, Qty qty, std::vector<Trade>&) {
+    while (qty > 0 && !opposite.empty()) {
+        // Best price for the incoming order: lowest ask when buying, highest bid when selling.
+        const auto level = buying ? opposite.begin() : std::prev(opposite.end());
+        const Price price = level->first;
+        if (buying ? price > limit : price < limit) break;
+
+        Order& resting = level->second.front();
+        const Qty traded = std::min(qty, resting.qty);
+        trades.push_back(buying ? Trade{id, resting.id, price, traded}
+                                : Trade{resting.id, id, price, traded});
+        qty -= traded;
+        resting.qty -= traded;
+
+        if (resting.qty == 0) {
+            index_.erase(resting.id);  // before pop_front: `resting` dies with its node
+            level->second.pop_front();
+            if (level->second.empty()) opposite.erase(level);
+        }
+    }
     return qty;
 }
 
-Status OrderBook::add(OrderId id, Side, Price price, Qty qty, std::vector<Trade>&) {
-    return check(id, price, qty);
+Status OrderBook::add(OrderId id, Side side, Price price, Qty qty, std::vector<Trade>& trades) {
+    if (const Status s = check(id, price, qty); s != Status::Ok) return s;
+    const Qty left = match(id, side, price, qty, trades);
+    if (left == 0) return Status::Ok;
+
+    Levels& own = side == Side::Buy ? bids_ : asks_;
+    const auto level = own.try_emplace(price).first;  // finds the level or creates an empty one
+    level->second.push_back({id, left});
+    index_[id] = {side, level, std::prev(level->second.end())};
+    return Status::Ok;
 }
 
-Status OrderBook::cancel(OrderId) {
-    return Status::UnknownId;
+Status OrderBook::cancel(OrderId id) {
+    const auto found = index_.find(id);
+    if (found == index_.end()) return Status::UnknownId;
+    const Location where = found->second;
+    where.level->second.erase(where.order);
+    if (where.level->second.empty()) (where.side == Side::Buy ? bids_ : asks_).erase(where.level);
+    index_.erase(found);
+    return Status::Ok;
 }
