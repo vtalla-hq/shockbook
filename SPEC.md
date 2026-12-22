@@ -20,6 +20,8 @@ A `Trade` is `{buy id, sell id, price, qty}`. The caps make every product fit in
 - Orders collect; auctions run at multiples of `tau`. A message arriving exactly at a boundary is included.
   Cancels and replaces act on the collected orders before clearing. Market and IOC orders last one auction.
 - Clearing price: most volume, then least |demand - supply|, then closest to the previous clearing price, then lower.
+  (The last rule never binds: demand - supply only falls as price rises, so the tied prices form one
+  unbroken range, and that has a single tick closest to any integer price.)
 - Fill by price priority. At the marginal price, ration pro rata (rounded down), with leftover units
   given one each by seeded random draw. Unfilled limits carry over.
 

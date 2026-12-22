@@ -43,6 +43,23 @@ struct ReferenceBook {
         return Status::Ok;
     }
 
+    Status replace(const std::vector<OrderId>& old_ids, const std::vector<NewOrder>& fresh,
+                   std::vector<Trade>& trades) {
+        ReferenceBook copy = *this;  // roll back by never committing the copy
+        for (std::size_t i = 0; i < fresh.size(); ++i) {
+            const NewOrder& o = fresh[i];
+            if (o.qty <= 0 || o.qty > kMaxQty) return Status::BadQty;
+            if (o.price <= 0 || o.price > kMaxPrice) return Status::BadPrice;
+            if (contains(o.id)) return Status::DuplicateId;
+            for (std::size_t j = 0; j < i; ++j)
+                if (fresh[j].id == o.id) return Status::DuplicateId;
+        }
+        for (const OrderId id : old_ids) copy.cancel(id);
+        for (const NewOrder& o : fresh) copy.submit(o.id, o.side, o.price, o.qty, true, trades);
+        *this = copy;
+        return Status::Ok;
+    }
+
     Status cancel(OrderId id) {
         return std::erase_if(orders, [&](const Resting& o) { return o.id == id; }) ? Status::Ok
                                                                                   : Status::UnknownId;

@@ -21,8 +21,11 @@ Status OrderBook::check(OrderId id, Price price, Qty qty) const {
 }
 
 Status OrderBook::market(OrderId id, Side side, Qty qty, std::vector<Trade>& trades) {
-    // A market order is an order with the least restrictive limit whose remainder never rests.
-    const Price limit = side == Side::Buy ? kMaxPrice : 1;
+    // A market order is an immediate-or-cancel order with the least restrictive limit.
+    return ioc(id, side, side == Side::Buy ? kMaxPrice : 1, qty, trades);
+}
+
+Status OrderBook::ioc(OrderId id, Side side, Price limit, Qty qty, std::vector<Trade>& trades) {
     if (const Status s = check(id, limit, qty); s != Status::Ok) return s;
     match(id, side, limit, qty, trades);
     return Status::Ok;
@@ -73,5 +76,13 @@ Status OrderBook::cancel(OrderId id) {
     where.level->second.erase(where.order);
     if (where.level->second.empty()) (where.side == Side::Buy ? bids_ : asks_).erase(where.level);
     index_.erase(found);
+    return Status::Ok;
+}
+
+Status OrderBook::replace(std::span<const OrderId> old_ids, std::span<const NewOrder> new_orders,
+                          std::vector<Trade>& trades) {
+    if (const Status s = check_all(*this, new_orders); s != Status::Ok) return s;
+    for (const OrderId id : old_ids) cancel(id);
+    for (const NewOrder& o : new_orders) add(o.id, o.side, o.price, o.qty, trades);
     return Status::Ok;
 }

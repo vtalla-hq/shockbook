@@ -4,6 +4,7 @@
 #include <list>
 #include <map>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -22,7 +23,17 @@ public:
 
     Status add(OrderId id, Side side, Price price, Qty qty, std::vector<Trade>& trades);
     Status market(OrderId id, Side side, Qty qty, std::vector<Trade>& trades);
+    // Immediate-or-cancel: trade what is possible within the limit, discard the rest.
+    Status ioc(OrderId id, Side side, Price limit, Qty qty, std::vector<Trade>& trades);
     Status cancel(OrderId id);
+
+    // Atomic cancel-replace. If any new order is bad nothing changes; otherwise every old order is
+    // cancelled before any new one is added. Old IDs that have already filled are skipped.
+    Status replace(std::span<const OrderId> old_ids, std::span<const NewOrder> new_orders,
+                   std::vector<Trade>& trades);
+
+    // Would this order be accepted right now?
+    Status check(OrderId id, Price price, Qty qty) const;
 
     std::optional<Price> best_bid() const;
     std::optional<Price> best_ask() const;
@@ -39,8 +50,6 @@ private:
         Levels::iterator level;
         Level::iterator order;
     };
-
-    Status check(OrderId id, Price price, Qty qty) const;
 
     // Trade an incoming order against the other side, no worse than `limit`. Returns what is left.
     Qty match(OrderId id, Side side, Price limit, Qty qty, std::vector<Trade>& trades);

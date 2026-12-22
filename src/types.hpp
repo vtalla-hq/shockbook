@@ -1,5 +1,7 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 using Price = std::int64_t;  // ticks
 using Qty = std::int64_t;
@@ -14,6 +16,14 @@ enum class Side { Buy, Sell };
 
 enum class Status { Ok, BadQty, BadPrice, DuplicateId, UnknownId };
 
+struct NewOrder {
+    OrderId id;
+    Side side;
+    Price price;
+    Qty qty;
+};
+
+// A resting order. Its side and price come from where it is stored.
 struct Order {
     OrderId id;
     Qty qty;  // still unfilled
@@ -26,3 +36,14 @@ struct Trade {
     Qty qty;
     bool operator==(const Trade&) const = default;
 };
+
+// First problem found in a group of orders that must be accepted together, or Ok.
+template <class Book>
+Status check_all(const Book& book, std::span<const NewOrder> orders) {
+    for (std::size_t i = 0; i < orders.size(); ++i) {
+        if (const Status s = book.check(orders[i].id, orders[i].price, orders[i].qty); s != Status::Ok) return s;
+        for (std::size_t j = 0; j < i; ++j)
+            if (orders[j].id == orders[i].id) return Status::DuplicateId;
+    }
+    return Status::Ok;
+}
