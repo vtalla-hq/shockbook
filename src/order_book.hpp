@@ -12,6 +12,11 @@
 // Limit order book with price-time priority. Trades are appended to the caller's vector.
 class OrderBook {
 public:
+    // Profiling showed ID lookups walking bucket chains, so trade memory for shorter chains.
+    OrderBook() { index_.max_load_factor(0.25f); }
+    OrderBook(const OrderBook&) = delete;  // index_ holds iterators into this object's own maps
+    OrderBook& operator=(const OrderBook&) = delete;
+
     using Level = std::list<Order>;          // front = oldest
     using Levels = std::map<Price, Level>;   // lowest price first; empty levels are erased
 
