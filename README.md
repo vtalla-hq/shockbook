@@ -3,6 +3,8 @@
 A C++20 exchange simulator that asks: **when surprise news hits, which exchange rules best protect the traders
 providing liquidity: normal continuous matching, an asymmetric speed bump, or frequent batch auctions?**
 
+[See the results page](https://shockbook-taupe.vercel.app)
+
 ![Cost of trading at break-even](results/break_even.png)
 
 **In this model:**
