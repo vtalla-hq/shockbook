@@ -31,6 +31,9 @@ foreach(name book auction simulator)
   add_test(NAME ${name} COMMAND test_${name})
 endforeach()
 
+add_executable(experiments src/experiments.cpp)
+target_link_libraries(experiments shockbook)
+
 option(BENCH "Build the order book benchmark" OFF)
 if(BENCH)
   set(BENCHMARK_ENABLE_TESTING OFF)

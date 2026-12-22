@@ -62,6 +62,18 @@ TEST_CASE("without news, noise traders pay exactly the half spread") {
     CHECK(r.noise_wait == 0);
 }
 
+TEST_CASE("mean trading P&L matches the closed form at several spreads") {
+    // Per news event: 2 units per noise order * 20 orders per gap * 201 / 200 gaps, each paying s,
+    // less q * (J - s) whenever a quote is sniped, which is always here.
+    for (const Price s : {10, 20, 30}) {
+        double sum = 0;
+        for (std::uint64_t seed = 1; seed <= 100; ++seed)
+            sum += static_cast<double>(simulate({.seed = seed, .half_spread = s}).maker_trading_pnl());
+        const double expected = 40.2 * static_cast<double>(s) - 10.0 * static_cast<double>(100 - s);
+        CHECK(std::abs(sum / 100 / 200 - expected) < 5);
+    }
+}
+
 TEST_CASE("quotes recover one maker latency after news, or at the next auction") {
     Config c{.snipers = 1, .noise_interval = 0};
     CHECK(simulate(c).recovery == 200 * c.maker_latency);

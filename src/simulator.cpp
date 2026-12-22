@@ -45,7 +45,7 @@ class Simulation {
 public:
     explicit Simulation(const Config& c)
         : c_(c), news_rng_(c.seed * 4 + 0), noise_rng_(c.seed * 4 + 1), tie_rng_(c.seed * 4 + 2),
-          auction_rng_(c.seed * 4 + 3), v_(start_value(c)), auction_(v_) {}
+          auction_rng_(c.seed * 4 + 3), v_(start_value(c)), auction_(v_, c.tie_break) {}
 
     Result run() {
         schedule_news();

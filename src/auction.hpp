@@ -15,7 +15,8 @@ public:
     };
 
     // `reference` stands in for the previous clearing price until the first trade.
-    explicit Auction(Price reference) : last_price_(reference) {}
+    explicit Auction(Price reference, TieBreak rule = TieBreak::LastPrice)
+        : last_price_(reference), rule_(rule) {}
 
     Status add(OrderId id, Side side, Price price, Qty qty);
     Status ioc(OrderId id, Side side, Price limit, Qty qty);
@@ -37,6 +38,7 @@ private:
     Status insert(NewOrder order, bool rests);
     std::vector<Entry> entries_;
     Price last_price_;
+    TieBreak rule_;
 };
 
 struct Clearing {
@@ -44,5 +46,7 @@ struct Clearing {
     Qty volume;
 };
 
-// Most volume, then least imbalance, then closest to `last`, then lowest.
-std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entries, Price last);
+// Most volume, then least imbalance, then (Surplus rule only) against the surplus, then closest to
+// `last`, then lowest.
+std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entries, Price last,
+                                       TieBreak rule = TieBreak::LastPrice);

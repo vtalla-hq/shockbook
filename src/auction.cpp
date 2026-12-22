@@ -56,7 +56,20 @@ std::vector<Fill> allocate(const std::vector<Auction::Entry>& entries, Side side
 
 }  // namespace
 
-std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entries, Price last) {
+std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entries, Price last, TieBreak rule) {
+    // The surplus rule moves the price only as far as a real limit; market orders name no price.
+    Price lowest = kMaxPrice, highest = 1;
+    for (const auto& [o, rests] : entries) {
+        if (o.price == (o.side == Side::Buy ? kMaxPrice : 1)) continue;
+        lowest = std::min(lowest, o.price);
+        highest = std::max(highest, o.price);
+    }
+    const auto against_surplus = [&](Price p, Qty surplus) -> Price {
+        if (rule == TieBreak::LastPrice || surplus == 0 || lowest > highest) return 0;  // no limits at all
+        if (surplus > 0) return p <= highest ? -p : p;
+        return p >= lowest ? p : 2 * kMaxPrice - p;
+    };
+
     // Demand and supply only change just past an order's limit, so the best price is at a limit, one
     // tick either side of one, or the last price itself.
     std::vector<Price> candidates{last};
@@ -64,7 +77,7 @@ std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entrie
         for (const Price p : {e.order.price - 1, e.order.price, e.order.price + 1})
             if (p >= 1 && p <= kMaxPrice) candidates.push_back(p);
 
-    using Score = std::tuple<Qty, Qty, Price, Price>;  // smaller is better
+    using Score = std::tuple<Qty, Qty, Price, Price, Price>;  // smaller is better
     std::optional<Score> best;
     for (const Price p : candidates) {
         Qty demand = 0, supply = 0;
@@ -72,12 +85,13 @@ std::optional<Clearing> clearing_price(const std::vector<Auction::Entry>& entrie
             if (o.side == Side::Buy && o.price >= p) demand += o.qty;
             if (o.side == Side::Sell && o.price <= p) supply += o.qty;
         }
-        const Score score{-std::min(demand, supply), std::abs(demand - supply), std::abs(p - last), p};
+        const Score score{-std::min(demand, supply), std::abs(demand - supply),
+                          against_surplus(p, demand - supply), std::abs(p - last), p};
         if (!best || score < *best) best = score;
     }
-    const auto [negative_volume, imbalance, distance, price] = *best;
+    const Qty negative_volume = std::get<0>(*best);
     if (negative_volume == 0) return std::nullopt;
-    return Clearing{price, -negative_volume};
+    return Clearing{std::get<4>(*best), -negative_volume};
 }
 
 Status Auction::check(OrderId id, Price price, Qty qty) const {
@@ -119,7 +133,7 @@ Status Auction::replace(std::span<const OrderId> old_ids, std::span<const NewOrd
 }
 
 std::optional<Price> Auction::clear(Rng& rng, std::vector<Trade>& trades) {
-    const auto clearing = clearing_price(entries_, last_price_);
+    const auto clearing = clearing_price(entries_, last_price_, rule_);
     if (clearing) {
         std::vector<Fill> buys = allocate(entries_, Side::Buy, clearing->volume, rng);
         std::vector<Fill> sells = allocate(entries_, Side::Sell, clearing->volume, rng);

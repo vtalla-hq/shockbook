@@ -22,6 +22,9 @@ A `Trade` is `{buy id, sell id, price, qty}`. The caps make every product fit in
 - Clearing price: most volume, then least |demand - supply|, then closest to the previous clearing price, then lower.
   (The last rule never binds: demand - supply only falls as price rises, so the tied prices form one
   unbroken range, and that has a single tick closest to any integer price.)
+- **Surplus variant.** The rule above lets a lone market order trade at an old price far outside the quote. The
+  alternative, reported beside it, inserts one step before "closest to the previous price": if buyers are left
+  over take the highest tied price, if sellers are left over the lowest, never past the outermost real limit.
 - Fill by price priority. At the marginal price, ration pro rata (rounded down), with leftover units
   given one each by seeded random draw. Unfilled limits carry over.
 

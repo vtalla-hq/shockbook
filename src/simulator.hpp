@@ -19,6 +19,7 @@ struct Config {
     Time noise_interval = 50'000'000;  // mean time between noise orders; 0 turns noise off
     Time bump = 0;                   // D, speed bump only
     Time batch = 0;                  // tau, batch auctions only
+    TieBreak tie_break = TieBreak::LastPrice;  // batch auctions only
 };
 
 struct Result {

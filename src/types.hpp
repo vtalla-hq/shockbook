@@ -16,6 +16,12 @@ enum class Side { Buy, Sell };
 
 enum class Status { Ok, BadQty, BadPrice, DuplicateId, UnknownId };
 
+// How a batch auction chooses between prices with the same volume and imbalance.
+enum class TieBreak {
+    LastPrice,  // closest to the previous clearing price
+    Surplus,    // against the longer side: up if buyers are left over, down if sellers are
+};
+
 struct NewOrder {
     OrderId id;
     Side side;

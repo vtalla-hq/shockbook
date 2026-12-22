@@ -65,6 +65,27 @@ TEST_CASE("clearing price tie-breaks, one at a time") {
     CHECK(price(uneven, 95) == 101);
 }
 
+TEST_CASE("the surplus rule moves the price against the longer side") {
+    const auto price = [](std::vector<NewOrder> orders, Price last) {
+        std::vector<Auction::Entry> entries;
+        for (const NewOrder& o : orders) entries.push_back({o, true});
+        return clearing_price(entries, last, TieBreak::Surplus)->price;
+    };
+    // A quote of 90 / 110 with 10 on each side, and a last price far above it.
+    const NewOrder bid{1, Side::Buy, 90, 10}, ask{2, Side::Sell, 110, 10};
+    CHECK(price({bid, ask, {3, Side::Buy, kMaxPrice, 2}}, 200) == 110);   // sellers left over: down to the ask
+    CHECK(price({bid, ask, {3, Side::Sell, 1, 2}}, 200) == 90);           // buyers left over: up to the bid
+    CHECK(price({bid, ask, {3, Side::Buy, kMaxPrice, 12}}, 200) == 110);  // a market order names no price to rise to
+    CHECK(price({{3, Side::Buy, kMaxPrice, 2}, {4, Side::Sell, 1, 5}}, 200) == 200);  // nobody names a price
+    // Two snipers after V jumps to 200 bid each other up, one takes what the ask offers.
+    const NewOrder first{3, Side::Buy, 199, 10}, second{4, Side::Buy, 199, 10};
+    CHECK(price({bid, ask, first, second}, 100) == 199);
+    CHECK(price({bid, ask, first}, 100) == 110);  // a lone sniper leaves no surplus, so the last price decides
+    // The last-price rule instead leaves a lone market buyer paying the old price.
+    const std::vector<Auction::Entry> entries{{bid, true}, {ask, true}, {{3, Side::Buy, kMaxPrice, 2}, false}};
+    CHECK(clearing_price(entries, 200, TieBreak::LastPrice)->price == 200);
+}
+
 TEST_CASE("the marginal price is rationed pro rata, better prices fill first") {
     Auction a(100);
     Rng rng(1);
@@ -133,7 +154,8 @@ TEST_CASE("20,000 random auctions match a brute-force price search and the alloc
     int traded = 0;
     for (int run = 0; run < 20'000; ++run) {
         const Price last = 1 + rng.below(40);
-        Auction a(last);
+        const TieBreak rule = rng.below(2) ? TieBreak::LastPrice : TieBreak::Surplus;
+        Auction a(last, rule);
         const std::int64_t n = 2 + rng.below(8);
         for (std::int64_t i = 1; i <= n; ++i) {
             const auto id = static_cast<OrderId>(i);
@@ -144,7 +166,20 @@ TEST_CASE("20,000 random auctions match a brute-force price search and the alloc
         }
         const auto before = a.entries();
 
+        // The surplus rule never moves the price past the outermost real limit.
+        Price lowest = 45, highest = 1;
+        for (const auto& e : before) {
+            if (e.order.price == (e.order.side == Side::Buy ? kMaxPrice : 1)) continue;
+            lowest = std::min(lowest, e.order.price);
+            highest = std::max(highest, e.order.price);
+        }
         // Every tick from low to high; replacing only when strictly better keeps the lower price.
+        const auto preferred = [&](Price p, Price old, Qty surplus) {
+            const bool pushes = rule == TieBreak::Surplus && lowest <= highest;
+            if (pushes && surplus > 0) return p <= highest;  // scanning upwards
+            if (pushes && surplus < 0) return old < lowest && p <= lowest;
+            return std::abs(p - last) < std::abs(old - last);
+        };
         Price best_price = 0;
         Qty best_volume = 0, best_imbalance = 0;
         for (Price p = 1; p <= 45; ++p) {
@@ -156,8 +191,8 @@ TEST_CASE("20,000 random auctions match a brute-force price search and the alloc
             const Qty volume = std::min(demand, supply), imbalance = std::abs(demand - supply);
             if (volume == 0 || volume < best_volume) continue;
             if (volume == best_volume &&
-                (imbalance > best_imbalance ||
-                 (imbalance == best_imbalance && std::abs(p - last) >= std::abs(best_price - last)))) continue;
+                (imbalance > best_imbalance || (imbalance == best_imbalance && !preferred(p, best_price, demand - supply))))
+                continue;
             best_price = p;
             best_volume = volume;
             best_imbalance = imbalance;
