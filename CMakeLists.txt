@@ -28,3 +28,17 @@ enable_testing()
 add_executable(test_book tests/test_book.cpp)
 target_link_libraries(test_book shockbook doctest::doctest)
 add_test(NAME book COMMAND test_book)
+
+option(BENCH "Build the order book benchmark" OFF)
+if(BENCH)
+  set(BENCHMARK_ENABLE_TESTING OFF)
+  FetchContent_Declare(benchmark
+    GIT_REPOSITORY https://github.com/google/benchmark.git
+    GIT_TAG eddb0241389718a23a42db6af5f0164b6e0139af) # v1.9.4
+  FetchContent_MakeAvailable(benchmark)
+  add_executable(bench_book bench/bench_book.cpp)
+  target_link_libraries(bench_book shockbook benchmark::benchmark)
+  target_compile_definitions(bench_book PRIVATE
+    COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+    FLAGS="${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE} -std=c++20")
+endif()

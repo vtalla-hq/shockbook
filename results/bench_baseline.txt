@@ -1,0 +1,25 @@
+model name	: AMD Ryzen 7 5800X 8-Core Processor
+2026-12-22T02:37:50-05:00
+Running /home/vish/b/bench/bench_book
+Run on (16 X 3792.92 MHz CPU s)
+CPU Caches:
+  L1 Data 32 KiB (x8)
+  L1 Instruction 32 KiB (x8)
+  L2 Unified 512 KiB (x8)
+  L3 Unified 32768 KiB (x1)
+Load Average: 1.45, 0.67, 0.26
+compiler: GNU 15.2.0
+flags:  -O3 -DNDEBUG -std=c++20
+workload: seed 42, 10000 order prefill, then 520705 limit, 379033 cancel, 100262 market; 8535 orders resting at the end
+***WARNING*** ASLR is enabled, the results may have unreproducible noise in them.
+---------------------------------------------------------------------------------------------------------------
+Benchmark                                                     Time             CPU   Iterations UserCounters...
+---------------------------------------------------------------------------------------------------------------
+Throughput/iterations:5/repeats:5/manual_time_mean         66.0 ms         66.9 ms            5 items_per_second=15.1571M/s
+Throughput/iterations:5/repeats:5/manual_time_median       65.9 ms         66.8 ms            5 items_per_second=15.1779M/s
+Throughput/iterations:5/repeats:5/manual_time_stddev      0.417 ms        0.418 ms            5 items_per_second=95.6102k/s
+Throughput/iterations:5/repeats:5/manual_time_cv           0.63 %          0.62 %             5 items_per_second=0.63%
+Latency/iterations:1/repeats:5_mean                         149 ms          149 ms            5 p50_ns=70.8 p99.9_ns=338.4 p99_ns=192.2 timer_p50_ns=20
+Latency/iterations:1/repeats:5_median                       150 ms          150 ms            5 p50_ns=71 p99.9_ns=300 p99_ns=190 timer_p50_ns=20
+Latency/iterations:1/repeats:5_stddev                      2.96 ms         2.96 ms            5 p50_ns=0.447214 p99.9_ns=75.712 p99_ns=4.38178 timer_p50_ns=0
+Latency/iterations:1/repeats:5_cv                          1.99 %          1.99 %             5 p50_ns=0.63% p99.9_ns=22.37% p99_ns=2.28% timer_p50_ns=0.00%
