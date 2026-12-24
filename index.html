@@ -3,68 +3,262 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shockbook</title>
+<title>Shockbook: which exchange rules survive news?</title>
 <meta name="description" content="A C++20 exchange simulator comparing continuous matching, speed bumps and batch auctions when news hits.">
+<meta name="theme-color" content="#ffd21f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#23221a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="results/break_even.csv" as="fetch" crossorigin>
 <style>
-  :root { color-scheme: light dark; --bg: #fff; --ink: #191919; --muted: #666; --line: #e4e4e4; --bar: #257de0; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #383838; --bar: #338ced; } }
+  @font-face { font-family: Archivo; src: url(assets/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+  :root {
+    color-scheme: light dark;
+    --bg: #fff; --ink: #171712; --muted: #5f5e55; --line: #dddcd3; --soft: #f4f3ec;
+    --hero: #ffd21f; --hero-ink: #171712; --track: #fff3b8; --hero-line: #171712;
+    --sniper: #c21f10; --on-sniper: #fff; --maker: #171712; --on-maker: #fff;
+    --batch: #1f5fd0; --bump: #b86e00;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #161713; --ink: #f1f0e8; --muted: #aaa99d; --line: #3a3a32; --soft: #23231d;
+    --hero: #23221a; --hero-ink: #ffd21f; --track: #35332a; --hero-line: #77745f;
+    --sniper: #ff7a66; --on-sniper: #171712; --maker: #f1f0e8; --on-maker: #171712;
+    --batch: #5b93f0; --bump: #c9821a;
+  } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
-  main { max-width: 820px; margin: 0 auto; padding: 48px 16px 64px; }
-  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 12px; text-wrap: balance; }
-  h2 { font-size: 1.25rem; margin: 48px 0 8px; }
-  p { margin: 0 0 12px; max-width: 65ch; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2 { font-stretch: 75%; font-weight: 750; text-wrap: balance; }
+  h1 { font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem); line-height: .98; letter-spacing: -.012em; }
+  h2 { font-size: clamp(1.9rem, 1.6rem + 1.2vw, 2.5rem); line-height: 1.05; }
+  h3 { font-size: 1.0625rem; font-weight: 650; }
+  p { max-width: 62ch; text-wrap: pretty; }
   a { color: inherit; text-underline-offset: 3px; }
-  .muted, th { color: var(--muted); }
-  label { display: block; margin: 20px 0 6px; }
-  select { font: inherit; padding: 8px; width: 100%; max-width: 360px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th { font-weight: 400; font-size: .875rem; text-align: left; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--batch); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .muted { color: var(--muted); }
+  section { padding-top: 88px; }
+
+  /* Question and answer */
+  header { background: var(--hero); color: var(--ink); padding-bottom: 40px; }
+  .top { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
+  .top a { display: inline-flex; align-items: center; min-height: 44px; }
+  .name { font-weight: 750; font-stretch: 75%; font-size: 1.375rem; color: var(--hero-ink); }
+  .ask { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px 56px; padding-top: 20px; }
+  h1 { color: var(--hero-ink); }
+  .answer { font-size: 1.3125rem; line-height: 1.38; font-weight: 600; }
+  .ask p + p { margin-top: 14px; }
+
+  /* The race: one shared time axis, three rules */
+  .race { margin-top: 36px; border-top: 2px solid var(--hero-line); padding-top: 16px; }
+  .race-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border: 0; border-radius: 4px; background: var(--maker); color: var(--on-maker); cursor: pointer; }
+  button:hover { opacity: .86; }
+  button:active { transform: translateY(1px); }
+  .lane { display: grid; grid-template-columns: 170px 1fr 250px; gap: 0 20px; align-items: center; margin-top: 12px; }
+  .lane small, .end small { display: block; font-size: .875rem; line-height: 1.35; }
+  .track { position: relative; height: 72px; background: var(--track); overflow: hidden; }
+  .run { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(100% - 1px), color-mix(in srgb, var(--ink) 18%, transparent) 0) 0 0 / 25% 100%; }
+  .go, .hold { position: absolute; height: 28px; font-size: .875rem; font-weight: 600; line-height: 28px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+  .s { top: 6px; } .m { bottom: 6px; }
+  .go { left: 0; }
+  .go.s { width: 25%; background: var(--sniper); color: var(--on-sniper); }
+  .go.m { width: 50%; background: var(--maker); color: var(--on-maker); }
+  .hold { font-weight: 500; border: 2px solid; border-left: 0; line-height: 24px; }
+  .hold.s { border-color: var(--sniper); } .hold.m { border-color: var(--maker); }
+  .auction { position: absolute; left: 87.5%; top: 0; bottom: 0; width: 4px; background: var(--batch); }
+  .head { position: absolute; top: 0; bottom: 0; left: 100%; width: 2px; margin-left: -2px; background: var(--ink); opacity: 0; }
+  .axis { position: relative; height: 24px; font-size: .8125rem; margin-top: 4px; }
+  .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .axis span:first-child { transform: none; } .axis span:last-child { transform: translateX(-100%); }
+  .caveat { margin-top: 12px; font-size: .9375rem; max-width: 88ch; }
+  @media (prefers-reduced-motion: reduce) { #play { display: none; } }
+
+  /* Cost against wait */
+  fieldset { border: 0; margin: 28px 0 0; padding: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+  .picks { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; }
+  .picks label { position: relative; padding: 9px 14px; min-height: 60px; cursor: pointer; line-height: 1.3; font-weight: 600; }
+  .picks label + label { border-left: 1.5px solid var(--ink); }
+  .picks small { display: block; font-size: .875rem; font-weight: 400; }
+  .picks input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+  .picks label:hover { background: var(--soft); }
+  .picks label:has(:checked) { background: var(--ink); color: var(--bg); }
+  .picks label:has(:focus-visible) { outline: 3px solid var(--batch); outline-offset: -5px; }
+  #note { margin-top: 20px; font-size: 1.1875rem; line-height: 1.4; min-height: 2.8em; max-width: 70ch; }
+  .result { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px; margin-top: 12px; align-items: start; }
+  .plot { position: relative; }
+  .plot svg { display: block; width: 100%; height: 460px; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 13px; }
+  svg .strong { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+  .grid { stroke: var(--line); } .base { stroke: var(--muted); }
+  .link { fill: none; stroke: var(--batch); stroke-width: 2; } .link.dash { stroke-dasharray: 5 4; }
+  .continuous { fill: var(--ink); stroke: var(--bg); stroke-width: 2; }
+  .bump { fill: var(--bump); stroke: var(--bg); stroke-width: 2; }
+  .surplus { fill: var(--batch); stroke: var(--bg); stroke-width: 2; }
+  .last { fill: var(--bg); stroke: var(--batch); stroke-width: 2.5; }
+  .halo { fill: none; stroke: var(--ink); stroke-width: 2; opacity: 0; } .on .halo { opacity: 1; }
+  .hit { fill: transparent; }
+  #tip { position: absolute; z-index: 1; width: 214px; padding: 10px 12px; background: var(--ink); color: var(--bg); border-radius: 4px; font-size: .875rem; line-height: 1.45; pointer-events: none; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 4px 0 0; padding: 0; font-size: .9375rem; }
+  .key svg, td svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 7px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-weight: 500; font-size: .875rem; text-align: left; color: var(--muted); vertical-align: bottom; }
   th, td { padding: 7px 0; }
+  td { border-top: 1px solid var(--line); }
   .num { text-align: right; padding-left: 14px; white-space: nowrap; }
-  #known td { border-top: 1px solid var(--line); }
-  .bar { width: 45%; padding-left: 14px; }
-  .bar div { height: 18px; min-width: 2px; background: var(--bar); border-radius: 0 4px 4px 0; }
-  @media (max-width: 560px) { .bar { width: 25%; } body { font-size: 15px; } }
+  #costs tr.on td { background: var(--soft); }
+  .aside { margin-top: 24px; max-width: 80ch; font-size: .9375rem; }
+
+  /* Known answers */
+  .proof { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 48px; margin-top: 32px; }
+  .proof h3 + p { font-size: .9375rem; margin-bottom: 12px; }
+  .band { width: 34%; padding-left: 20px; }
+  .band div { position: relative; height: 24px; }
+  .band i { position: absolute; }
+  .allow { top: 5px; bottom: 5px; background: color-mix(in srgb, var(--batch) 24%, var(--bg)); }
+  .zero { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
+  .got { top: 6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--batch); box-shadow: 0 0 0 2px var(--bg); }
+
+  .end-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 16px; }
+  footer { padding: 24px 0 72px; }
+  @media (max-width: 900px) {
+    .ask, .result, .proof { grid-template-columns: minmax(0, 1fr); }
+    .ask { gap: 20px; } .result { gap: 28px; }
+    .lane { grid-template-columns: 1fr; margin-top: 18px; }
+    .lane .track { margin: 6px 0; }
+    .lane.axis-row { margin-top: 0; } .axis-row > :not(.axis) { display: none; }
+    .lane > div:first-child > * { display: inline; margin-right: 8px; }
+    .lane .end { order: 1; } .lane .track { order: 2; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 16px; }
+    section { padding-top: 64px; }
+    .answer { font-size: 1.1875rem; }
+    .picks { grid-template-columns: 1fr 1fr; }
+    .picks label { padding: 9px 10px; }
+    .picks label + label { border-left: 0; }
+    .picks label:nth-child(even) { border-left: 1.5px solid var(--ink); }
+    .picks label:nth-child(n+3) { border-top: 1.5px solid var(--ink); }
+    .plot svg { height: 400px; }
+    .end-grid { grid-template-columns: 1fr; }
+    .near tr { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding: 8px 0; }
+    .near thead tr { border: 0; } .near thead th:first-child, .near thead .band { display: none; }
+    .near td { border: 0; padding: 2px 0; } .near th.num, .near td.num { text-align: left; padding-left: 0; white-space: normal; }
+    .near td:first-child, .near td.band { grid-column: 1 / -1; width: auto; padding-left: 0; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Which exchange rules protect liquidity providers when news hits?</h1>
-  <p>Shockbook is a C++20 exchange simulator. When news moves the price, fast traders ("snipers") race to hit the market maker's
-    old quote before it can be moved. The market maker recovers that loss by charging everyone a wider spread.</p>
-  <p><a href="https://github.com/vtalla-hq/shockbook">Code, method and full results on GitHub</a></p>
+<header>
+  <div class="wrap">
+    <div class="top"><span class="name">Shockbook</span><a href="https://github.com/vtalla-hq/shockbook">Code and method on GitHub</a></div>
+    <div class="ask">
+      <h1>Which exchange rules protect liquidity providers when news hits?</h1>
+      <div>
+        <p class="answer">In this model, a speed bump does, if it outlasts the snipers' head start. Batch auctions help too, but how much
+          depends on how they break price ties.</p>
+        <p>When news moves the price, fast traders ("snipers") race to hit the market maker's old quote before it can be moved.
+          The market maker recovers that loss by charging everyone a wider spread. Shockbook simulates that race in C++20.</p>
+      </div>
+    </div>
 
-  <h2>What ordinary traders pay</h2>
-  <p class="muted">Ticks per unit, at the smallest spread that does not lose the market maker money. News moves the price
-    by 100 ticks, and the half spread cannot go below 1 tick.</p>
-  <label for="scenario">Who is faster? (N is the number of snipers)</label>
-  <select id="scenario"></select>
-  <table aria-live="polite">
-    <thead><tr><th>Design</th><th class="bar"></th><th class="num">Cost</th><th class="num">Mean wait</th></tr></thead>
-    <tbody id="costs"></tbody>
-  </table>
-  <p class="muted" style="margin-top:16px">Batch auctions are shown with two ways of choosing between equally good
-    prices: closest to the last price, or against whichever side has orders left over (surplus).</p>
+    <div class="race">
+      <div class="race-head">
+        <h3>Same news, same 50 µs head start, three rules</h3>
+        <button id="play" type="button">Play the race in slow motion</button>
+      </div>
+      <div class="lane">
+        <div><h3>Continuous</h3><small>First to arrive wins</small></div>
+        <div class="track" role="img" aria-label="The snipers' orders arrive at 50 microseconds, before the market maker's new quote at 100.">
+          <div class="run"><span class="go s">Snipers</span><span class="go m">Market maker</span></div><i class="head"></i></div>
+        <div class="end" data-at="50"><h3>Old quote gets hit</h3><small data-cost="Continuous"></small></div>
+      </div>
+      <div class="lane">
+        <div><h3>Speed bump</h3><small>Orders wait, quotes don't</small></div>
+        <div class="track" role="img" aria-label="The snipers' orders are held from 50 to 150 microseconds. The market maker's new quote arrives at 100, first.">
+          <div class="run"><span class="go s">Snipers</span><span class="hold s" style="left:25%;width:50%">held 100 µs</span><span class="go m">Market maker</span></div><i class="head"></i></div>
+        <div class="end" data-at="100"><h3>Quote moves in time</h3><small data-cost="Speed bump 100 us"></small></div>
+      </div>
+      <div class="lane">
+        <div><h3>Batch auction</h3><small>Everyone waits together</small></div>
+        <div class="track" role="img" aria-label="Both messages arrive before the auction, so the market maker's new quote counts.">
+          <div class="run"><span class="go s">Snipers</span><span class="hold s" style="left:25%;width:62.5%">waits</span><span class="go m">Market maker</span><span class="hold m" style="left:50%;width:37.5%">waits</span><i class="auction"></i></div><i class="head"></i></div>
+        <div class="end" data-at="175"><h3>Quote moves in time</h3><small data-cost="Batch 1 ms (surplus)|Batch 1 ms (last price)"></small></div>
+      </div>
+      <div class="lane axis-row" aria-hidden="true"><div></div>
+        <div class="axis"><span style="left:0">News</span><span style="left:25%">50 µs</span><span style="left:50%">100 µs</span><span style="left:75%">150 µs</span><span style="left:100%">200 µs</span></div><div></div></div>
+      <p class="caveat">The auction here is one example: the blue line can fall anywhere. If it lands inside the 50 µs gap, the old quote can still be hit<span id="odds">.</span></p>
+    </div>
+  </div>
+</header>
 
-  <h2>Checked against known answers</h2>
-  <p class="muted">Share of news events where the old quote was hit, for cases that can be worked out by hand.</p>
-  <table>
-    <thead><tr><th>Case</th><th class="num">Expected</th><th class="num">Simulated</th></tr></thead>
-    <tbody id="known"></tbody>
-  </table>
+<main class="wrap">
+  <section>
+    <h2>Protection costs ordinary traders time</h2>
+    <p class="muted" style="margin-top:12px">Each mark is one design. Cost is ticks per unit, at the smallest spread that does not lose the
+      market maker money. News moves the price by 100 ticks, and the half spread cannot go below 1 tick.</p>
+    <fieldset><legend>Who is faster?</legend><div class="picks" id="scenario"></div></fieldset>
+    <p id="note" aria-live="polite"></p>
+    <div class="result">
+      <div>
+        <div class="plot"><svg id="chart" role="img" aria-label="Cost against mean wait for each design. The table beside it has every value."></svg><div id="tip" hidden></div></div>
+        <ul class="key" id="key"></ul>
+      </div>
+      <table>
+        <thead><tr><th scope="col">Design</th><th scope="col" class="num">Cost</th><th scope="col" class="num">Mean wait</th></tr></thead>
+        <tbody id="costs"></tbody>
+      </table>
+    </div>
+    <p class="muted aside">Batch auctions are shown with two ways of choosing between equally good
+      prices: closest to the last price, or against whichever side has orders left over (surplus).</p>
+  </section>
 
-  <h2>Limits</h2>
-  <p>These results describe this model, not real markets. There is one market maker, latencies are constant, and ordinary
-    traders never trade less when the spread widens. Real ones would.</p>
-  <p>The question comes from Budish, Cramton and Shim,
-    <a href="https://doi.org/10.1093/qje/qjv027">The High-Frequency Trading Arms Race</a> (2015).
-    This is a simulation inspired by that paper, not a new theory.</p>
+  <section>
+    <h2>Checked against known answers</h2>
+    <p class="muted" style="margin-top:12px">Share of news events where the old quote was hit, for cases that can be worked out by hand.
+      <span id="score"></span></p>
+    <div class="proof">
+      <div>
+        <h3>Decided by chance</h3>
+        <p class="muted">The dot is the simulation, the line is the exact answer, and the shaded band is the 99% interval.</p>
+        <table class="near">
+          <thead><tr><th scope="col">Case</th><th scope="col" class="band"></th><th scope="col" class="num">Expected</th><th scope="col" class="num">Simulated</th><th scope="col" class="num">Off by</th><th scope="col" class="num">Allowed</th></tr></thead>
+          <tbody id="near"></tbody>
+        </table>
+      </div>
+      <div>
+        <h3>Certain outcomes</h3>
+        <p class="muted">No luck involved, so these have to match exactly.</p>
+        <table>
+          <thead><tr><th scope="col">Case</th><th scope="col" class="num">Expected</th><th scope="col" class="num">Simulated</th></tr></thead>
+          <tbody id="exact"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Limits</h2>
+    <div class="end-grid">
+      <p>These results describe this model, not real markets. There is one market maker, latencies are constant, and ordinary
+        traders never trade less when the spread widens. Real ones would.</p>
+      <p>The question comes from Budish, Cramton and Shim,
+        <a href="https://doi.org/10.1093/qje/qjv027">The High-Frequency Trading Arms Race</a> (2015).
+        This is a simulation inspired by that paper, not a new theory.</p>
+    </div>
+  </section>
+  <footer><a href="https://github.com/vtalla-hq/shockbook">Code, method and full results on GitHub</a></footer>
 </main>
+<noscript><p class="wrap">The charts need JavaScript. Every result is also on GitHub, linked above.</p></noscript>
 <script>
-// Values come from the CSV files the simulator writes, so this page never holds its own copy of a number.
+// Results come from the CSV files the simulator writes, so this page never holds its own copy of one.
+const $ = id => document.getElementById(id);
 const micro = s => s.replaceAll(" us", " µs");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 async function load(name) {
   const response = await fetch(`results/${name}.csv`);
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
@@ -72,34 +266,170 @@ async function load(name) {
     .map(line => [...line.matchAll(/"([^"]*)"|([^,]+)/g)].map(m => m[1] ?? m[2]));
   return lines.map(cells => Object.fromEntries(header.map((key, i) => [key, cells[i]])));
 }
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const key in attrs) node.setAttribute(key, attrs[key]);
+  node.append(...children);
+  return node;
+}
 function row(cells) {
   const tr = document.createElement("tr");
   for (const [content, name] of cells) {
     const td = tr.insertCell();
     if (name) td.className = name;
-    td.append(content);
+    td.append(...[content].flat());
   }
   return tr;
 }
-function showCosts(rows, scenario) {
-  const widest = Math.max(...rows.map(r => +r.noise_cost));
-  document.getElementById("costs").replaceChildren(...rows.filter(r => r.scenario === scenario).map(r => {
-    const bar = document.createElement("div");
-    bar.style.width = `${100 * r.noise_cost / widest}%`;
-    return row([[micro(r.design)], [bar, "bar"], [(+r.noise_cost).toFixed(2), "num"],
-                [`${+(r.noise_wait_us / 1000).toPrecision(2)} ms`, "num"]]);
-  }));
+const cost = r => (+r.noise_cost).toFixed(2);
+const wait = r => `${+(r.noise_wait_us / 1000).toPrecision(2)} ms`;
+const percent = x => `${(100 * x).toFixed(1)}%`;
+
+// One shape and colour per rule, so neither has to carry the meaning alone.
+const kinds = { continuous: "Continuous", bump: "Speed bump", last: "Batch, last price", surplus: "Batch, surplus" };
+const kind = d => d.startsWith("Batch") ? (d.includes("surplus") ? "surplus" : "last") : d.startsWith("Speed") ? "bump" : "continuous";
+const mark = k => k === "continuous" ? svg("rect", { x: -7, y: -7, width: 14, height: 14, class: k })
+  : k === "bump" ? svg("path", { d: "M0-9 9 7H-9Z", class: k }) : svg("circle", { r: k === "last" ? 6 : 7, class: k });
+const swatch = k => svg("svg", { viewBox: "-10 -10 20 20", "aria-hidden": "true" }, mark(k));
+
+function notes(scenario, at) {
+  const c = d => cost(at(d));
+  return {
+    "Snipers 50 us faster (N = 3)": () => `A 100 µs bump takes the cost from ${c("Continuous")} to ${c("Speed bump 100 us")}. A 20 µs bump is shorter than the 50 µs gap, so it does nothing.`,
+    "Snipers 50 us faster (N = 1)": () => `One sniper has nobody to outbid, so a 0.1 ms surplus batch still costs ${c("Batch 0.1 ms (surplus)")}. Longer batches help more.`,
+    "Equal speed (N = 3)": () => `With no head start to cover, even a 20 µs bump takes the cost from ${c("Continuous")} to ${c("Speed bump 20 us")}.`,
+    "Market maker 20 us faster (N = 3)": () => `The market maker already wins the race. Continuous costs ${c("Continuous")} with no wait, so a bump only adds delay.`,
+  }[scenario]?.() ?? "";
 }
-Promise.all([load("break_even"), load("known_answers")]).then(([costs, known]) => {
-  const select = document.getElementById("scenario");
-  for (const s of new Set(costs.map(r => r.scenario))) select.add(new Option(micro(s), s));
-  select.onchange = () => showCosts(costs, select.value);
-  select.onchange();
-  const percent = x => `${(100 * x).toFixed(1)}%`;
-  document.getElementById("known").replaceChildren(...known.map(r =>
-    row([[r.case], [percent(r.expected), "num"], [percent(r.measured), "num"]])));
+
+let rows = [], shown = [], frame;
+function light(design) {
+  for (const node of document.querySelectorAll("[data-design]")) node.classList.toggle("on", node.dataset.design === design);
+}
+function draw() {
+  const chart = $("chart"), W = chart.clientWidth, H = chart.clientHeight;
+  const left = 34, right = W - 26, top = 56, floor = H - 74, zero = left + 22, start = left + 84;
+  const y = v => floor - (floor - top) * v / 20;
+  const x = us => us > 0 ? start + (right - start) * Math.log10(us / 20) / Math.log10(50000 / 20) : zero;
+  const parts = [svg("text", { x: 0, y: 14, class: "strong" }, "Cost, ticks per unit")];
+  for (const v of [0, 5, 10, 15, 20]) parts.push(
+    svg("line", { x1: left, x2: right + 12, y1: y(v), y2: y(v), class: v ? "grid" : "base" }),
+    svg("text", { x: left - 10, y: y(v) + 4, "text-anchor": "end" }, String(v)));
+  // Zero has no place on a log axis, so it sits left of a visible break.
+  const gap = (zero + start) / 2;
+  parts.push(svg("rect", { x: gap - 4, y: floor - 6, width: 8, height: 12, fill: "var(--bg)" }),
+    svg("path", { d: `M${gap - 7} ${floor + 6}l6-12M${gap + 1} ${floor + 6}l6-12`, class: "base" }),
+    svg("text", { x: zero, y: floor + 42, "text-anchor": "middle" }, "0"));
+  for (const ms of [0.1, 1, 10]) parts.push(
+    svg("line", { x1: x(ms * 1000), x2: x(ms * 1000), y1: top, y2: floor, class: "grid" }),
+    svg("text", { x: x(ms * 1000), y: floor + 42, "text-anchor": "middle" }, `${ms} ms`));
+  parts.push(svg("text", { x: right + 12, y: floor + 66, "text-anchor": "end", class: "strong" }, "Mean wait, log scale"),
+    svg("text", { x: left, y: floor + 66 }, "Lower and further left is better"));
+  for (const k of ["last", "surplus"]) parts.push(svg("polyline", { class: k === "last" ? "link dash" : "link",
+    points: shown.filter(r => kind(r.design) === k).map(r => `${x(+r.noise_wait_us)},${y(r.at)}`).join(" ") }));
+  for (const r of shown) {
+    const k = kind(r.design);
+    const g = svg("g", { transform: `translate(${x(+r.noise_wait_us)} ${y(r.at)})`, "data-design": r.design },
+      svg("circle", { r: 13, class: "halo" }), mark(k),
+      svg("text", { y: k === "surplus" ? 23 : -14, "text-anchor": "middle", class: "strong" },
+        k === "continuous" ? "Continuous" : micro(r.design.replace(/^(Batch|Speed bump) | \(.*$/g, ""))),
+      svg("circle", { r: 20, class: "hit" }));
+    g.addEventListener("pointerenter", () => tip(r, x(+r.noise_wait_us), y(+r.noise_cost), W));
+    g.addEventListener("pointerleave", () => { $("tip").hidden = true; light(); });
+    parts.push(g);
+  }
+  chart.replaceChildren(...parts);
+}
+function tip(r, x, y, W) {
+  light(r.design);
+  const box = $("tip");
+  box.replaceChildren(el("strong", {}, micro(r.design)), el("br"), `Cost ${cost(r)}, mean wait ${wait(r)}`, el("br"),
+    `Break-even half spread ${r.break_even}`, el("br"), `Old quote hit in ${percent(r.snipe_rate)} of news`);
+  box.hidden = false;
+  box.style.left = `${Math.min(Math.max(0, x - 107), W - 214)}px`;
+  box.style.top = `${y > 160 ? y - box.offsetHeight - 34 : y + 34}px`;
+}
+function show(scenario) {
+  const next = rows.filter(r => r.scenario === scenario), from = new Map(shown.map(r => [r.design, r.at]));
+  $("tip").hidden = true;
+  $("note").textContent = notes(scenario, d => next.find(r => r.design === d)).replace(/(\d) (?=[µm]s)/g, "$1\u00a0");
+  $("costs").replaceChildren(...next.map(r => {
+    const tr = row([[[swatch(kind(r.design)), micro(r.design)]], [cost(r), "num"], [wait(r), "num"]]);
+    tr.dataset.design = r.design;
+    tr.onpointerenter = () => light(r.design);
+    tr.onpointerleave = () => light();
+    return tr;
+  }));
+  // Waits barely depend on the scenario, so marks slide straight up or down to their new cost.
+  cancelAnimationFrame(frame);
+  const began = performance.now(), length = from.size && !calm.matches ? 420 : 0;
+  (function step(now) {
+    const t = length ? Math.min(1, Math.max(0, now - began) / length) : 1, ease = 1 - (1 - t) ** 3;
+    shown = next.map(r => { const a = from.get(r.design) ?? +r.noise_cost; return { ...r, at: a + (r.noise_cost - a) * ease }; });
+    draw();
+    if (t < 1) frame = requestAnimationFrame(step);
+  })(began);
+}
+
+function showKnown(known) {
+  const points = x => (100 * x).toFixed(1);
+  const chance = known.filter(r => +r.tolerance99), sure = known.filter(r => !+r.tolerance99);
+  const reach = 1.1 * Math.max(...chance.map(r => Math.max(+r.tolerance99, Math.abs(r.measured - r.expected))));
+  const place = d => 50 + 50 * d / reach;
+  $("score").textContent = `${known.filter(r => r.pass === "yes").length} of ${known.length} pass.`;
+  $("near").replaceChildren(...chance.map(r => {
+    const off = r.measured - r.expected, tol = +r.tolerance99;
+    const allow = el("i", { className: "allow" }), got = el("i", { className: "got" });
+    allow.style.left = `${place(-tol)}%`; allow.style.right = `${100 - place(tol)}%`; got.style.left = `${place(off)}%`;
+    return row([[r.case], [el("div", { ariaHidden: "true" }, allow, el("i", { className: "zero" }), got), "band"],
+      [percent(r.expected), "num"], [percent(r.measured), "num"],
+      [`${off < 0 ? "−" : "+"}${points(Math.abs(off))}`, "num"], [`± ${points(tol)}`, "num"]]);
+  }));
+  $("exact").replaceChildren(...sure.map(r => row([[r.case], [percent(r.expected), "num"], [percent(r.measured), "num"]])));
+}
+
+// 200 µs of simulated time stretched over 4 seconds. The finished picture is the default state.
+$("play").onclick = () => {
+  const length = 4000;
+  for (const lane of document.querySelectorAll(".lane:not(.axis-row)")) {
+    for (const a of lane.getAnimations({ subtree: true })) a.cancel();
+    lane.querySelector(".run").animate({ clipPath: ["inset(0 100% 0 0)", "inset(0)"] }, length);
+    lane.querySelector(".head").animate({ left: ["0%", "100%"], opacity: [1, 1] }, length);
+    const end = lane.querySelector(".end");
+    end.animate({ opacity: [0, 0] }, length * end.dataset.at / 200);
+  }
+};
+
+load("break_even").then(costs => {
+  rows = costs;
+  const names = [...new Set(costs.map(r => r.scenario))];
+  const first = d => costs.find(r => r.scenario === names[0] && r.design === d);
+  for (const node of document.querySelectorAll("[data-cost]")) {
+    const all = node.dataset.cost.split("|").map(first);
+    node.textContent = `Traders pay ${all.map(cost).join(" or ")} ticks a unit${all.length > 1 ? ", depending on the tie-break" : ""}`;
+  }
+  $("odds").textContent = `, which happened in ${percent(first("Batch 1 ms (surplus)").snipe_rate)} of news events with 1 ms batches. Costs are with three snipers.`;
+  $("key").append(...Object.entries(kinds).map(([k, name]) => el("li", {}, swatch(k), name)));
+  $("scenario").append(...names.map((s, i) => {
+    const [, who, n] = micro(s).match(/^(.*) \(N = (\d+)\)$/) ?? [, micro(s), ""];
+    return el("label", {}, el("input", { type: "radio", name: "scenario", checked: !i, onchange: () => show(s) }),
+      who, el("small", {}, n && `${n} sniper${n === "1" ? "" : "s"}`));
+  }));
+  show(names[0]);
+  new ResizeObserver(draw).observe($("chart"));
 }).catch(() => {
-  document.getElementById("costs").replaceChildren(row([["Results could not be loaded. They are on GitHub, linked above."]]));
+  $("note").textContent = "Results could not be loaded. They are on GitHub, linked above.";
+  document.querySelector(".result").hidden = document.querySelector("fieldset").hidden = true;
+});
+load("known_answers").then(showKnown).catch(() => {
+  $("score").textContent = "These could not be loaded. They are on GitHub, linked above.";
+  document.querySelector(".proof").hidden = true;
 });
 </script>
 </body>
