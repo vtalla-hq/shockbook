@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shockbook: which exchange rules survive news?</title>
+<title>Shockbook: exchange rules when news hits</title>
 <meta name="description" content="A C++20 exchange simulator comparing continuous matching, speed bumps and batch auctions when news hits.">
 <meta name="theme-color" content="#ffd21f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#23221a" media="(prefers-color-scheme: dark)">
@@ -54,6 +54,8 @@
   /* The race: one shared time axis, three rules */
   .race { margin-top: 36px; border-top: 2px solid var(--hero-line); padding-top: 16px; }
   .race-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; }
+  .race-head h2 { font-size: 1.0625rem; font-weight: 650; font-stretch: 100%; line-height: 1.5; }
+  .end b { font-weight: 650; }
   button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border: 0; border-radius: 4px; background: var(--maker); color: var(--on-maker); cursor: pointer; }
   button:hover { opacity: .86; }
   button:active { transform: translateY(1px); }
@@ -87,6 +89,7 @@
   .picks label:hover { background: var(--soft); }
   .picks label:has(:checked) { background: var(--ink); color: var(--bg); }
   .picks label:has(:focus-visible) { outline: 3px solid var(--batch); outline-offset: -5px; }
+  .picks label:has(:checked:focus-visible) { outline-color: var(--bg); }
   #note { margin-top: 20px; font-size: 1.1875rem; line-height: 1.4; min-height: 2.8em; max-width: 70ch; }
   .result { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px; margin-top: 12px; align-items: start; }
   .plot { position: relative; }
@@ -124,6 +127,8 @@
 
   .end-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 16px; }
   footer { padding: 24px 0 72px; }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; }
+  #chart g:focus { outline: none; } #chart g:focus-visible .halo { opacity: 1; }
   @media (max-width: 900px) {
     .ask, .result, .proof { grid-template-columns: minmax(0, 1fr); }
     .ask { gap: 20px; } .result { gap: 28px; }
@@ -151,6 +156,7 @@
     .near td:first-child, .near td.band { grid-column: 1 / -1; width: auto; padding-left: 0; }
   }
 </style>
+<noscript><style>#play, fieldset, .result, .proof, #note { display: none; }</style></noscript>
 </head>
 <body>
 <header>
@@ -168,26 +174,26 @@
 
     <div class="race">
       <div class="race-head">
-        <h3>Same news, same 50 µs head start, three rules</h3>
+        <h2>Same news, same 50 µs head start, three rules</h2>
         <button id="play" type="button">Play the race in slow motion</button>
       </div>
       <div class="lane">
         <div><h3>Continuous</h3><small>First to arrive wins</small></div>
         <div class="track" role="img" aria-label="The snipers' orders arrive at 50 microseconds, before the market maker's new quote at 100.">
           <div class="run"><span class="go s">Snipers</span><span class="go m">Market maker</span></div><i class="head"></i></div>
-        <div class="end" data-at="50"><h3>Old quote gets hit</h3><small data-cost="Continuous"></small></div>
+        <div class="end" data-at="50"><b>Old quote gets hit</b><small data-cost="Continuous"></small></div>
       </div>
       <div class="lane">
         <div><h3>Speed bump</h3><small>Orders wait, quotes don't</small></div>
         <div class="track" role="img" aria-label="The snipers' orders are held from 50 to 150 microseconds. The market maker's new quote arrives at 100, first.">
           <div class="run"><span class="go s">Snipers</span><span class="hold s" style="left:25%;width:50%">held 100 µs</span><span class="go m">Market maker</span></div><i class="head"></i></div>
-        <div class="end" data-at="100"><h3>Quote moves in time</h3><small data-cost="Speed bump 100 us"></small></div>
+        <div class="end" data-at="100"><b>Quote moves in time</b><small data-cost="Speed bump 100 us"></small></div>
       </div>
       <div class="lane">
         <div><h3>Batch auction</h3><small>Everyone waits together</small></div>
         <div class="track" role="img" aria-label="Both messages arrive before the auction, so the market maker's new quote counts.">
           <div class="run"><span class="go s">Snipers</span><span class="hold s" style="left:25%;width:62.5%">waits</span><span class="go m">Market maker</span><span class="hold m" style="left:50%;width:37.5%">waits</span><i class="auction"></i></div><i class="head"></i></div>
-        <div class="end" data-at="175"><h3>Quote moves in time</h3><small data-cost="Batch 1 ms (surplus)|Batch 1 ms (last price)"></small></div>
+        <div class="end" data-at="175"><b>Quote moves in time</b><small data-cost="Batch 1 ms (surplus)|Batch 1 ms (last price)"></small></div>
       </div>
       <div class="lane axis-row" aria-hidden="true"><div></div>
         <div class="axis"><span style="left:0">News</span><span style="left:25%">50 µs</span><span style="left:50%">100 µs</span><span style="left:75%">150 µs</span><span style="left:100%">200 µs</span></div><div></div></div>
@@ -201,11 +207,12 @@
     <h2>Protection costs ordinary traders time</h2>
     <p class="muted" style="margin-top:12px">Each mark is one design. Cost is ticks per unit, at the smallest spread that does not lose the
       market maker money. News moves the price by 100 ticks, and the half spread cannot go below 1 tick.</p>
+    <noscript><p>The charts need JavaScript. Every result is also on GitHub, linked above.</p></noscript>
     <fieldset><legend>Who is faster?</legend><div class="picks" id="scenario"></div></fieldset>
     <p id="note" aria-live="polite"></p>
     <div class="result">
       <div>
-        <div class="plot"><svg id="chart" role="img" aria-label="Cost against mean wait for each design. The table beside it has every value."></svg><div id="tip" hidden></div></div>
+        <div class="plot"><svg id="chart" role="group" aria-label="Cost against mean wait for each design"></svg><div id="tip" hidden></div></div>
         <ul class="key" id="key"></ul>
       </div>
       <table>
@@ -219,7 +226,7 @@
 
   <section>
     <h2>Checked against known answers</h2>
-    <p class="muted" style="margin-top:12px">Share of news events where the old quote was hit, for cases that can be worked out by hand.
+    <p class="muted" style="margin-top:12px">Share of news events where the old quote was hit, for cases that can be worked out by hand. N is the number of snipers.
       <span id="score"></span></p>
     <div class="proof">
       <div>
@@ -253,7 +260,6 @@
   </section>
   <footer><a href="https://github.com/vtalla-hq/shockbook">Code, method and full results on GitHub</a></footer>
 </main>
-<noscript><p class="wrap">The charts need JavaScript. Every result is also on GitHub, linked above.</p></noscript>
 <script>
 // Results come from the CSV files the simulator writes, so this page never holds its own copy of one.
 const $ = id => document.getElementById(id);
@@ -330,27 +336,32 @@ function draw() {
     svg("line", { x1: x(ms * 1000), x2: x(ms * 1000), y1: top, y2: floor, class: "grid" }),
     svg("text", { x: x(ms * 1000), y: floor + 42, "text-anchor": "middle" }, `${ms} ms`));
   parts.push(svg("text", { x: right + 12, y: floor + 66, "text-anchor": "end", class: "strong" }, "Mean wait, log scale"),
-    svg("text", { x: left, y: floor + 66 }, "Lower and further left is better"));
+    svg("text", { x: left, y: floor + 66 }, W < 400 ? "Lower left is better" : "Lower and further left is better"));
   for (const k of ["last", "surplus"]) parts.push(svg("polyline", { class: k === "last" ? "link dash" : "link",
     points: shown.filter(r => kind(r.design) === k).map(r => `${x(+r.noise_wait_us)},${y(r.at)}`).join(" ") }));
   for (const r of shown) {
-    const k = kind(r.design);
-    const g = svg("g", { transform: `translate(${x(+r.noise_wait_us)} ${y(r.at)})`, "data-design": r.design },
+    const k = kind(r.design), below = r.design === "Batch 0.1 ms (surplus)"; // clear of its crowded neighbours
+    const g = svg("g", { transform: `translate(${x(+r.noise_wait_us)} ${y(r.at)})`, "data-design": r.design,
+        tabindex: 0, role: "img", "aria-label": facts(r).join(". ") },
       svg("circle", { r: 13, class: "halo" }), mark(k),
-      svg("text", { y: k === "surplus" ? 23 : -14, "text-anchor": "middle", class: "strong" },
+      svg("text", { y: below ? Math.max(23, floor - y(r.at) + 16) : -14, "text-anchor": "middle", class: "strong" },
         k === "continuous" ? "Continuous" : micro(r.design.replace(/^(Batch|Speed bump) | \(.*$/g, ""))),
       svg("circle", { r: 20, class: "hit" }));
-    g.addEventListener("pointerenter", () => tip(r, x(+r.noise_wait_us), y(+r.noise_cost), W));
-    g.addEventListener("pointerleave", () => { $("tip").hidden = true; light(); });
+    for (const on of ["pointerenter", "focus"]) g.addEventListener(on, () => tip(r, x(+r.noise_wait_us), y(+r.noise_cost), W));
+    g.addEventListener("pointerleave", e => e.pointerType === "touch" || untip()); // a tapped tip stays until the next tap
+    g.addEventListener("blur", untip);
     parts.push(g);
   }
   chart.replaceChildren(...parts);
 }
+const facts = r => [micro(r.design), `Cost ${cost(r)}, mean wait ${wait(r)}`, `Break-even half spread ${r.break_even}`,
+  `Old quote hit in ${percent(r.snipe_rate)} of news`];
+function untip() { $("tip").hidden = true; light(); }
 function tip(r, x, y, W) {
   light(r.design);
   const box = $("tip");
-  box.replaceChildren(el("strong", {}, micro(r.design)), el("br"), `Cost ${cost(r)}, mean wait ${wait(r)}`, el("br"),
-    `Break-even half spread ${r.break_even}`, el("br"), `Old quote hit in ${percent(r.snipe_rate)} of news`);
+  const [name, ...rest] = facts(r);
+  box.replaceChildren(el("strong", {}, name), ...rest.map(text => el("div", {}, text)));
   box.hidden = false;
   box.style.left = `${Math.min(Math.max(0, x - 107), W - 214)}px`;
   box.style.top = `${y > 160 ? y - box.offsetHeight - 34 : y + 34}px`;
@@ -396,6 +407,8 @@ function showKnown(known) {
 
 // 200 µs of simulated time stretched over 4 seconds. The finished picture is the default state.
 $("play").onclick = () => {
+  const race = document.querySelector(".race");
+  if (document.querySelector(".axis").getBoundingClientRect().bottom > innerHeight) race.scrollIntoView({ behavior: "smooth" });
   const length = 4000;
   for (const lane of document.querySelectorAll(".lane:not(.axis-row)")) {
     for (const a of lane.getAnimations({ subtree: true })) a.cancel();
@@ -405,6 +418,8 @@ $("play").onclick = () => {
     end.animate({ opacity: [0, 0] }, length * end.dataset.at / 200);
   }
 };
+
+document.addEventListener("pointerdown", e => e.target.closest("#chart g") || untip());
 
 load("break_even").then(costs => {
   rows = costs;
